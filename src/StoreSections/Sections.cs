@@ -65,6 +65,8 @@ namespace StoreSectionsMod
                 if (s.Length > 0 && s != Other && !list.Contains(s)) list.Add(s);
             foreach (var s in overrides.Values)
                 if (s != Other && !list.Contains(s)) list.Add(s);
+            foreach (var s in Api.Chosen.Values)
+                if (s != Other && !list.Contains(s)) list.Add(s);
             list.Add(Other);
             return list;
         }
@@ -88,6 +90,7 @@ namespace StoreSectionsMod
             if (item == null) return Other;
             string name = (item.itemName ?? "").Trim().ToLowerInvariant();
             if (overrides.TryGetValue(name, out var chosen)) return chosen;
+            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;   // another mod's choice (0.1.1)
 
             var parts = item.spawnPrefab != null ? item.spawnPrefab.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).ToArray() : new MonoBehaviour[0];
             if (item.isDefensiveWeapon || parts.Any(c => WeaponParts.Any(w => w.IsInstanceOfType(c)))) return Weapons;

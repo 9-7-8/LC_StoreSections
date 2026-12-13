@@ -15,7 +15,7 @@ namespace StoreSectionsMod
     [BepInDependency(Sections.ReservedSlotsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.1.0";
+        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.1.1";
         internal const string Description = "The terminal store in sections: WEAPONS first, then TOOLS, LIGHTS, UTILITY and FUN, with OTHER last. Buy words, prices and sales work as before.";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;

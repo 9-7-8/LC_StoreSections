@@ -46,6 +46,10 @@ First match wins:
 6. Words in the item's name.
 7. OTHER.
 
+Other mods (0.1.1): `StoreSectionsMod.Api.SetSection(string itemName, string section)` (`Api.cs`) is checked right after
+`Sections/Overrides`; sections only named there go after `Sections/Order`'s, above OTHER. Silver Bars calls it by reflection
+for its five bars (SILVER BARS).
+
 Vehicles (`[buyableVehiclesList]`), ship upgrades and decor are separate lists on the page and aren't changed.
 
 ## Compatibility checked (in code)
