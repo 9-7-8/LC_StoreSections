@@ -123,7 +123,10 @@ namespace StoreSectionsMod
                 var inStore = t.buyableItemsList.Where(x => x != null).Select(x => x.itemName).ToList();
                 var bad = new List<string>();
                 int vanilla = 0;
-                foreach (var name in VanillaItems)
+                // No Locked Doors hides the lockpicker from the store on purpose (its README), so it isn't expected then
+                bool noLocks = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("nine78.nolockeddoors");
+                if (noLocks) Fact("lockpicker_not_expected = No Locked Doors is loaded");
+                foreach (var name in VanillaItems.Where(v => !(noLocks && v == "Lockpicker")))
                 {
                     var real = inStore.FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
                     if (real == null) { Fact($"not_in_store = {name}"); continue; }
