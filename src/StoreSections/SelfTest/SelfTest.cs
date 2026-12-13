@@ -152,8 +152,17 @@ namespace StoreSectionsMod
                 }
                 var all = StartOfRound.Instance?.allItemsList?.itemsList ?? new List<Item>();
                 int n = 0;
+                // 0.3.1: only what the page shows; items taken off sale (LethalLib's RemoveShopItem keeps them in buyableItemsList,
+                // such as Pegasus's old jar; Company R&D's doubles) are counted apart, not listed as store items
+                var node = ScriptableObject.CreateInstance<TerminalNode>(); node.displayPlanetInfo = -1;
+                string shown = t.TextPostProcess("[buyableItemsList]", node);
+                var off = new List<string>();
                 foreach (var it in t.buyableItemsList.Where(x => x != null))
+                {
+                    if (!shown.Contains("* " + it.itemName + "  //  Price: $")) { off.Add(it.itemName); continue; }
                     Fact($"store_item_{++n} = {it.itemName} -> {Api.SectionOf(it.itemName)} (from {From(it)})");
+                }
+                Fact($"off_sale = {off.Count}{(off.Count > 0 ? ": " + string.Join(", ", off) : "")}");
                 try
                 {
                     var crd = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("CompanyRnD.Api"), "GetCarriedGear", new[] { typeof(bool) });
