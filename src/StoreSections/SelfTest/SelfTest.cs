@@ -114,7 +114,9 @@ namespace StoreSectionsMod
                 Api.AddSection("SSTEST", "Test section", 150);
                 Api.AddSection("WEAPONS", "Not this", 999);   // built in: ignored
                 var all = Api.AllSections();
-                Check(all.Count(x => x == "SSTEST") == 1 && Array.IndexOf(all, "SSTEST") == Array.IndexOf(all, Sections.Weapons) + 1 && Api.HeadingOf("weapons") == "WEAPONS",
+                // by its order number (150): after WEAPONS (100), before TOOLS (200); other mods' sections may sit next to it
+                int at = Array.IndexOf(all, "SSTEST"), toolsAt = Array.IndexOf(all, Sections.Tools);
+                Check(all.Count(x => x == "SSTEST") == 1 && at > Array.IndexOf(all, Sections.Weapons) && (toolsAt < 0 || at < toolsAt) && Api.HeadingOf("weapons") == "WEAPONS",
                     "api_add_section", string.Join(", ", all));
                 Fact($"section_of = Shovel {Api.SectionOf("Shovel")}, Flashlight {Api.SectionOf("flashlight")}, made-up \"Laser sword\" {Api.SectionOf("Laser sword")}");
                 Check(Api.SectionOf("Shovel") == Sections.Weapons && Api.SectionOf("Laser sword") == Sections.Weapons, "api_section_of", "Shovel and \"Laser sword\" are WEAPONS");

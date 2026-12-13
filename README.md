@@ -46,9 +46,9 @@ First match wins:
 6. Words in the item's name.
 
 Since 0.2.1, items known by name (`Sections.Known`: Jailbird, Pincers WEAPONS; Handlamp LIGHTS; Night Vision Goggles, Medical Kit,
-Bandages, Productivity Autoinjector, Amnestics UTILITY; Blowtorch, Shift Controller TOOLS; Duck, Gentle Duck, Garfield Phone, Pickle On
+Bandages, Productivity Autoinjector, Amnestics, SCP Container (0.2.2) UTILITY; Blowtorch, Shift Controller TOOLS; Duck, Gentle Duck, Garfield Phone, Pickle On
 A Stick, Emergency Die FUN) come right after Overrides and the API, before step 2; and the word lists are longer. Store lines another mod
-writes itself are sorted by Overrides, the API, the known names and then their words.
+writes itself are sorted by Overrides, the API, the known names and then their words. Since 0.2.2, "cutter(s)" means TOOLS ahead of the weapon words.
 7. OTHER.
 
 ## Public API (for other mods)
