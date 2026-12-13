@@ -177,7 +177,7 @@ namespace StoreSectionsMod
                     sinceHeading++;
                     string name = Sections.LineName(l);
                     var it = items.Where(x => l.StartsWith("* " + x.itemName + "  //  ")).OrderByDescending(x => x.itemName.Length).FirstOrDefault();
-                    string mod = it != null ? From(it) : l.Contains("(Company R&D)") ? "Company R&D (its own line)" : "a mod's own line";
+                    string mod = l.Contains("(Company R&D)") ? "Company R&D (its own line)" : it != null ? From(it) : "a mod's own line";   // CRD's line first: it may share another mod's item (Jailbird)
                     Plugin.Log.LogInfo($"SSE item = {name} -> {current} ({mod})");
                     counts[current] = counts.TryGetValue(current, out var c) ? c + 1 : 1;
                     if (current == Sections.Other && (Sections.KnownName(name) || Sections.ByWords(name) != Sections.Other)) otherKnown.Add($"{name} (the tables say {(Sections.KnownName(name) ? "a known name" : Sections.ByWords(name))})");
