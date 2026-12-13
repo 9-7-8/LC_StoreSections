@@ -18,8 +18,13 @@ namespace StoreSectionsMod
         public const string Weapons = Sections.Weapons, Tools = Sections.Tools, Lights = Sections.Lights,
             Utility = Sections.Utility, Fun = Sections.Fun, Other = Sections.Other;
 
-        /// <summary>Where the built-in sections sit for <see cref="AddSection(string, string, int)"/>'s order: WEAPONS 100,
-        /// TOOLS 200, LIGHTS 300, UTILITY 400, FUN 500, and OTHER always last. 600 (the default) goes after FUN.</summary>
+        /// <summary>0.3.0: WEAPONS is shown as three sections, in this order where WEAPONS was: MELEE (100), GUNS (110) and
+        /// EXPLOSIVES (120, headed "EXPLOSIVES &amp; TRAPS"). An item set to <see cref="Weapons"/> still works: it goes in one of
+        /// the three by the words in its name (grenade, mine, trap ... EXPLOSIVES; gun, shell, ray ... GUNS; else MELEE).</summary>
+        public const string Melee = Sections.Melee, Guns = Sections.Guns, Explosives = Sections.Explosives;
+
+        /// <summary>Where the built-in sections sit for <see cref="AddSection(string, string, int)"/>'s order: WEAPONS 100
+        /// (MELEE 100, GUNS 110, EXPLOSIVES 120), TOOLS 200, LIGHTS 300, UTILITY 400, FUN 500, and OTHER always last. 600 (the default) goes after FUN.</summary>
         public const int DefaultOrder = 600;
 
         internal class Section { public string Heading; public int Order, Seq; }

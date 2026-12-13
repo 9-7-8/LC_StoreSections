@@ -9,7 +9,7 @@ namespace StoreSectionsMod
     /// <summary>Debug builds only (never in a release): with --ss-test on the command line, once the local player is in the
     /// ship, opens the terminal and types through the game's own path (the input field's text, then Terminal.OnSubmit, so
     /// ParsePlayerSentence and LoadNewNode run as for a person):
-    /// 1. "store": the first section heading on the page is WEAPONS, and each vanilla store item has exactly one line;
+    /// 1. "store": the first section heading on the page is MELEE, and each vanilla store item has exactly one line;
     /// 2. "buy shovel", then "confirm": the credits drop by the shovel's price and a shovel is in the order;
     /// 3. puts the credits and the order back (host only; a client can't take an order back), then leaves the terminal.
     /// Lines start "SS FACT" / "SS PASS|FAIL"; the last line is "SS RESULT PASSED" or "SS RESULT FAILED: reason".</summary>
@@ -114,12 +114,16 @@ namespace StoreSectionsMod
                 Api.AddSection("SSTEST", "Test section", 150);
                 Api.AddSection("WEAPONS", "Not this", 999);   // built in: ignored
                 var all = Api.AllSections();
-                // by its order number (150): after WEAPONS (100), before TOOLS (200); other mods' sections may sit next to it
+                // by its order number (150): after EXPLOSIVES (120, the last of WEAPONS's three), before TOOLS (200); other mods' sections may sit next to it
                 int at = Array.IndexOf(all, "SSTEST"), toolsAt = Array.IndexOf(all, Sections.Tools);
-                Check(all.Count(x => x == "SSTEST") == 1 && at > Array.IndexOf(all, Sections.Weapons) && (toolsAt < 0 || at < toolsAt) && Api.HeadingOf("weapons") == "WEAPONS",
+                bool three = Array.IndexOf(all, Sections.Melee) >= 0 && Array.IndexOf(all, Sections.Melee) < Array.IndexOf(all, Sections.Guns) && Array.IndexOf(all, Sections.Guns) < Array.IndexOf(all, Sections.Explosives);
+                Check(all.Count(x => x == "SSTEST") == 1 && three && !all.Contains(Sections.Weapons) && at > Array.IndexOf(all, Sections.Explosives) && (toolsAt < 0 || at < toolsAt) && Api.HeadingOf("explosives") == "EXPLOSIVES & TRAPS",
                     "api_add_section", string.Join(", ", all));
-                Fact($"section_of = Shovel {Api.SectionOf("Shovel")}, Flashlight {Api.SectionOf("flashlight")}, made-up \"Laser sword\" {Api.SectionOf("Laser sword")}");
-                Check(Api.SectionOf("Shovel") == Sections.Weapons && Api.SectionOf("Laser sword") == Sections.Weapons, "api_section_of", "Shovel and \"Laser sword\" are WEAPONS");
+                Fact($"section_of = Shovel {Api.SectionOf("Shovel")}, Flashlight {Api.SectionOf("flashlight")}, made-up \"Laser sword\" {Api.SectionOf("Laser sword")}, Zap gun {Api.SectionOf("Zap gun")}, Stun grenade {Api.SectionOf("Stun grenade")}");
+                Api.SetSection("Testing blaster", Api.Weapons); Api.SetSection("Testing mace", Api.Weapons);
+                Check(Api.SectionOf("Shovel") == Sections.Melee && Api.SectionOf("Laser sword") == Sections.Melee && Api.SectionOf("Zap gun") == Sections.Guns
+                      && Api.SectionOf("Stun grenade") == Sections.Explosives && Api.SectionOf("Testing blaster") == Sections.Guns && Api.SectionOf("Testing mace") == Sections.Melee,
+                    "api_section_of", "Shovel and \"Laser sword\" MELEE, Zap gun GUNS, Stun grenade EXPLOSIVES; set to WEAPONS: a blaster GUNS, a mace MELEE");
                 Api.SetSection("Testing widget", "SSTEST");
                 var node = ScriptableObject.CreateInstance<TerminalNode>();
                 string page = t.TextPostProcess("[buyableItemsList]\n\n* Testing widget  //  Price: $5\n\nEND", node);
@@ -176,7 +180,7 @@ namespace StoreSectionsMod
                 var known = Sections.OrderList(Sections.ParseOverrides()).Select(Sections.Heading).ToList();
                 var headings = lines.Select(l => l.Trim()).Where(l => l.EndsWith(":") && known.Contains(l.TrimEnd(':'))).Select(l => l.TrimEnd(':')).ToList();
                 Fact($"store_headings = {string.Join(", ", headings)}");
-                Check(headings.Count > 0 && headings[0] == Sections.Weapons, "weapons_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store page");
+                Check(headings.Count > 0 && headings[0] == Sections.Melee, "melee_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store page");
 
                 ApiChecks(t);
                 ListAll(t);

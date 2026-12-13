@@ -115,8 +115,12 @@ namespace StoreSectionsMod
                 Fact($"crd_restored = {restore.Count} projects locked again");
             }
 
+            static readonly HashSet<string> Vanilla = new HashSet<string>(new[] { "Walkie-talkie", "Flashlight", "Shovel", "Lockpicker", "Pro-flashlight",
+                "Stun grenade", "Boombox", "TZP-Inhalant", "Zap gun", "Jetpack", "Extension ladder", "Radar-booster", "Spray paint", "Weed killer", "Belt bag" });
+
             static string From(Item it)
             {
+                if (it != null && Vanilla.Contains(it.itemName)) return "the game";   // not a mod that adds a part to it (EnemySoundFixes on the walkie)
                 try
                 {
                     var asm = it?.spawnPrefab?.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).Select(c => c.GetType().Assembly.GetName().Name)
@@ -146,6 +150,7 @@ namespace StoreSectionsMod
 
                 var order = Sections.OrderList(Sections.ParseOverrides());
                 var headings = order.ToDictionary(Sections.Heading, s => s);
+                headings[Sections.Vehicles] = Sections.Vehicles;
                 string current = null;
                 var counts = new Dictionary<string, int>();
                 var empty = new List<string>();

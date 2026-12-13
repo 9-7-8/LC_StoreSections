@@ -18,6 +18,7 @@ namespace StoreSectionsMod
     internal static class StorePage
     {
         const string Start = "\u0002[storesections]", End = "\u0003[/storesections]";
+        const string VStart = "\u0002[storesections-vehicles]", VEnd = "\u0003[/storesections-vehicles]";
         static string lastSummary;
 
         [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPrefix, HarmonyPriority(Priority.Last)]
@@ -25,6 +26,8 @@ namespace StoreSectionsMod
         {
             const string token = "[buyableItemsList]";
             if (!Plugin.Enabled.Value || modifiedDisplayText == null) return;
+            // 0.3.0: the game's vehicle lines (the Cruiser) are marked too, to go under a VEHICLES heading of their own
+            modifiedDisplayText = modifiedDisplayText.Replace("[buyableVehiclesList]", VStart + "[buyableVehiclesList]" + VEnd);
             int at = modifiedDisplayText.IndexOf(token, System.StringComparison.Ordinal);
             if (at < 0) return;
             int stop = AddedLinesEnd(modifiedDisplayText, at + token.Length);
@@ -53,7 +56,13 @@ namespace StoreSectionsMod
         [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPostfix, HarmonyPriority(Priority.First)]
         static void Group(Terminal __instance, ref string __result)
         {
-            if (__result == null || !__result.Contains(Start)) return;
+            if (__result == null) return;
+            var vehicles = TakeVehicles(ref __result);
+            if (!__result.Contains(Start))
+            {
+                if (vehicles.Count > 0) Plugin.Log.LogDebug("Vehicles with no item list on the page");
+                return;
+            }
             int a = __result.IndexOf(Start), b = __result.IndexOf(End, a);
             if (b > a)
             {
@@ -61,10 +70,42 @@ namespace StoreSectionsMod
                 string grouped = list;
                 try { grouped = Build(__instance, list); }
                 catch (System.Exception e) { Plugin.Log.LogError("Couldn't put the store in sections; it's shown as one list: " + e); }
+                if (vehicles.Count > 0) grouped = grouped.TrimEnd('\n') + "\n\n" + Sections.Vehicles + ":\n" + string.Join("\n", vehicles);
                 __result = __result.Substring(0, a) + grouped + __result.Substring(b + End.Length);
             }
             __result = __result.Replace(Start, "").Replace(End, "");
         }
+
+        /// <summary>0.3.0: the vehicle lines, taken out of the place the game puts them (with the blank line before them, and a
+        /// "VEHICLES:" line if the page has one) to go after the item sections under VEHICLES. Elsewhere other mods' blocks
+        /// (LCGoldScrapMod's gold store) came between, and the Cruiser looked like part of theirs. With no vehicle lines
+        /// ("[No items in stock!]") the text stays as the game wrote it; on a page with no item list they get the heading in place.</summary>
+        static List<string> TakeVehicles(ref string text)
+        {
+            var lines = new List<string>();
+            int a = text.IndexOf(VStart, System.StringComparison.Ordinal);
+            int b = a >= 0 ? text.IndexOf(VEnd, a, System.StringComparison.Ordinal) : -1;
+            if (a < 0 || b < 0) { text = text.Replace(VStart, "").Replace(VEnd, ""); return lines; }
+            string inside = text.Substring(a + VStart.Length, b - a - VStart.Length);
+            lines.AddRange(inside.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("* ")));
+            if (lines.Count == 0 || !text.Contains(Start))
+            {
+                string kept = lines.Count == 0 ? inside : "\n" + Sections.Vehicles + ":" + inside;
+                if (lines.Count > 0 && Before(text, a).TrimEnd().EndsWith(Sections.Vehicles + ":", System.StringComparison.OrdinalIgnoreCase)) kept = inside;
+                text = text.Substring(0, a) + kept + text.Substring(b + VEnd.Length);
+                lines.Clear();
+                return lines;
+            }
+            string before = text.Substring(0, a), after = text.Substring(b + VEnd.Length);
+            var trimmed = before.TrimEnd('\n', '\r', ' ');
+            if (trimmed.EndsWith(Sections.Vehicles + ":", System.StringComparison.OrdinalIgnoreCase))
+                before = trimmed.Substring(0, trimmed.Length - Sections.Vehicles.Length - 1);
+            before = before.TrimEnd('\n', '\r', ' ');
+            text = before + (after.StartsWith("\n") ? "" : "\n") + after;
+            return lines;
+        }
+
+        static string Before(string text, int at) => text.Substring(0, at);
 
         static string Build(Terminal t, string list)
         {

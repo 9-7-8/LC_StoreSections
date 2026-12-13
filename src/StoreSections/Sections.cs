@@ -24,7 +24,40 @@ namespace StoreSectionsMod
     internal static class Sections
     {
         internal const string Weapons = "WEAPONS", Tools = "TOOLS", Lights = "LIGHTS", Utility = "UTILITY", Fun = "FUN", Other = "OTHER";
-        internal const string DefaultOrder = "WEAPONS, TOOLS, LIGHTS, UTILITY, FUN, OTHER";
+        /// <summary>0.3.0: WEAPONS is split in three (the owner, 2026-12-13: 30 weapons in one end-game section was too many).
+        /// WEAPONS stays an id other mods and settings can use: what lands there is sorted into the three by its words.</summary>
+        internal const string Melee = "MELEE", Guns = "GUNS", Explosives = "EXPLOSIVES", Vehicles = "VEHICLES";
+        internal const string DefaultOrder = "MELEE, GUNS, EXPLOSIVES, TOOLS, LIGHTS, UTILITY, FUN, OTHER";
+        static readonly string[] WeaponKinds = { Melee, Guns, Explosives };
+
+        static readonly HashSet<string> ExplosiveWords = Set("grenade grenades mine mines landmine landmines bomb bombs explosive explosives dynamite tnt c4 trap traps stasis scare stun flashbang claymore detonator mortar");
+        static readonly HashSet<string> GunWords = Set("gun guns shotgun shotguns rifle pistol revolver glock smg uzi launcher rocket flaregun shell shells ammo bullet bullets taser zap ray raygun blaster cannon musket crossbow bow arrow arrows firearm turret");
+
+        /// <summary>0.3.0: which of MELEE, GUNS and EXPLOSIVES a weapon goes in: words in its name (explosives and traps first,
+        /// then guns), then the game's parts (stun grenade: EXPLOSIVES; shotgun, ammo, zap gun: GUNS), then its modded parts'
+        /// class-name words; else MELEE.</summary>
+        internal static string WeaponKind(string name, Item item = null)
+        {
+            var words = new HashSet<string>(NameWords(name));
+            if (words.Overlaps(ExplosiveWords)) return Explosives;
+            if (words.Overlaps(GunWords)) return Guns;
+            var parts = item?.spawnPrefab != null ? item.spawnPrefab.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).ToArray() : new MonoBehaviour[0];
+            if (parts.Any(c => c is StunGrenadeItem)) return Explosives;
+            if (parts.Any(c => c is ShotgunItem || c is GunAmmo || c is PatcherTool)) return Guns;
+            var typeWords = new HashSet<string>();
+            foreach (var c in parts)
+                for (var t = c.GetType(); t != null && t != typeof(GrabbableObject) && t != typeof(MonoBehaviour); t = t.BaseType)
+                {
+                    var ns = t.Namespace ?? "";
+                    if (ns.StartsWith("Unity") || ns.StartsWith("TMPro")) break;
+                    foreach (var w in TypeWords(t.Name)) typeWords.Add(w);
+                }
+            if (typeWords.Overlaps(ExplosiveWords)) return Explosives;
+            if (typeWords.Overlaps(GunWords)) return Guns;
+            return Melee;
+        }
+
+        static string Split(string section, string name, Item item = null) => section == Weapons ? WeaponKind(name, item) : section;
         internal const string ReservedSlotsGuid = "FlipMods.ReservedItemSlotCore";
 
         static readonly Type[] WeaponParts = { typeof(Shovel), typeof(KnifeItem), typeof(ShotgunItem), typeof(GunAmmo), typeof(StunGrenadeItem), typeof(PatcherTool) };
@@ -95,12 +128,12 @@ namespace StoreSectionsMod
         /// <summary>A built-in section's place for other mods' order numbers (WEAPONS 100 ... FUN 500, OTHER last); 0 if
         /// it isn't built in.</summary>
         internal static int BuiltInRank(string s) =>
-            s == Weapons ? 100 : s == Tools ? 200 : s == Lights ? 300 : s == Utility ? 400 : s == Fun ? 500 : s == Other ? int.MaxValue : 0;
+            s == Weapons || s == Melee ? 100 : s == Guns ? 110 : s == Explosives ? 120 : s == Vehicles ? int.MaxValue - 1 : s == Tools ? 200 : s == Lights ? 300 : s == Utility ? 400 : s == Fun ? 500 : s == Other ? int.MaxValue : 0;
 
         static int Rank(string s) => BuiltInRank(s) != 0 ? BuiltInRank(s) : Api.Added.TryGetValue(s, out var a) ? a.Order : 0;
 
         /// <summary>The text shown above a section: its own heading if another mod gave one, else the id.</summary>
-        internal static string Heading(string s) => Api.Added.TryGetValue(s, out var a) ? a.Heading : s;
+        internal static string Heading(string s) => s == Explosives ? "EXPLOSIVES & TRAPS" : Api.Added.TryGetValue(s, out var a) ? a.Heading : s;
 
         /// <summary>The sections top to bottom: the Order setting; then sections other mods added (0.2.0), each put before the
         /// first section with a higher order number; then sections only Overrides or other mods' items name; then OTHER.</summary>
@@ -108,7 +141,12 @@ namespace StoreSectionsMod
         {
             var list = new List<string>();
             foreach (var s in (Plugin.Order.Value ?? "").Split(',').Select(Normalize))
-                if (s.Length > 0 && s != Other && !list.Contains(s)) list.Add(s);
+            {
+                if (s == Weapons) { foreach (var k in WeaponKinds) if (!list.Contains(k)) list.Add(k); continue; }   // 0.3.0: an older setting
+                if (s.Length > 0 && s != Other && s != Vehicles && !list.Contains(s)) list.Add(s);
+            }
+            foreach (var k in WeaponKinds)   // left out of the setting: where WEAPONS would be, else first
+                if (!list.Contains(k)) { int at = list.FindIndex(x => Rank(x) > Rank(k) && Rank(x) != 0); if (at < 0) list.Add(k); else list.Insert(at, k); }
             foreach (var kv in Api.Added.OrderBy(kv => kv.Value.Order).ThenBy(kv => kv.Value.Seq))
             {
                 if (list.Contains(kv.Key)) continue;
@@ -116,9 +154,9 @@ namespace StoreSectionsMod
                 if (at < 0) list.Add(kv.Key); else list.Insert(at, kv.Key);
             }
             foreach (var s in overrides.Values)
-                if (s != Other && !list.Contains(s)) list.Add(s);
+                if (s != Other && s != Weapons && s != Vehicles && !list.Contains(s)) list.Add(s);
             foreach (var s in Api.Chosen.Values)
-                if (s != Other && !list.Contains(s)) list.Add(s);
+                if (s != Other && s != Weapons && s != Vehicles && !list.Contains(s)) list.Add(s);
             list.Add(Other);
             return list;
         }
@@ -144,9 +182,9 @@ namespace StoreSectionsMod
             int end = line.IndexOf("  //  ", StringComparison.Ordinal);
             if (!line.StartsWith("* ") || end < 2) return Other;
             string shown = LineName(line), name = shown.ToLowerInvariant();
-            if (overrides.TryGetValue(name, out var chosen)) return chosen;
-            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;
-            return Known.TryGetValue(name, out var known) ? known : ByWords(shown);   // 0.2.1
+            if (overrides.TryGetValue(name, out var chosen)) return Split(chosen, shown);
+            if (Api.Chosen.TryGetValue(name, out var asked)) return Split(asked, shown);
+            return Split(Known.TryGetValue(name, out var known) ? known : ByWords(shown), shown);   // 0.2.1
         }
 
         /// <summary>For Api.SectionOf: the store's item (or else the game's) with this name, sorted as on the page; a name
@@ -160,14 +198,16 @@ namespace StoreSectionsMod
             var t = UnityEngine.Object.FindObjectOfType<Terminal>();
             var item = t?.buyableItemsList?.FirstOrDefault(Named) ?? StartOfRound.Instance?.allItemsList?.itemsList?.FirstOrDefault(Named);
             if (item != null) return Classify(item, overrides, ReservedSlots());
-            if (overrides.TryGetValue(name, out var chosen)) return chosen;
-            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;
-            return Known.TryGetValue(name, out var known) ? known : ByWords(itemName);
+            if (overrides.TryGetValue(name, out var chosen)) return Split(chosen, itemName);
+            if (Api.Chosen.TryGetValue(name, out var asked)) return Split(asked, itemName);
+            return Split(Known.TryGetValue(name, out var known) ? known : ByWords(itemName), itemName);
         }
 
-        internal static string Classify(Item item, Dictionary<string, string> overrides, Dictionary<string, string> reserved)
+        internal static string Classify(Item item, Dictionary<string, string> overrides, Dictionary<string, string> reserved) =>
+            item == null ? Other : Split(ClassifyRaw(item, overrides, reserved), item.itemName, item);
+
+        static string ClassifyRaw(Item item, Dictionary<string, string> overrides, Dictionary<string, string> reserved)
         {
-            if (item == null) return Other;
             string name = (item.itemName ?? "").Trim().ToLowerInvariant();
             if (overrides.TryGetValue(name, out var chosen)) return chosen;
             if (Api.Chosen.TryGetValue(name, out var asked)) return asked;   // another mod's choice (0.1.1)

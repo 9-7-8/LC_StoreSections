@@ -56,6 +56,15 @@ Empty sections: the page is regrouped every time it's drawn (`Terminal.TextPostP
 section has a line, so an empty section (built-in or added) never shows, and one appears the next time the page is opened after
 something in it becomes buyable (research, upgrades), without a restart.
 
+Since 0.3.0, WEAPONS is shown as MELEE (order 100), GUNS (110) and EXPLOSIVES (120, heading "EXPLOSIVES & TRAPS"); `Api.Melee`,
+`Api.Guns`, `Api.Explosives` are new, and `Api.Weapons` (from another mod, the Overrides setting, ReservedItemSlotCore's weapon slots,
+the game's weapon parts or the words) is sorted into the three: explosive/trap words (grenade, mine, trap, stasis, scare, stun,
+bomb ...) EXPLOSIVES, gun words (gun, shotgun, shell, ammo, rifle, ray, smg, turret ...) GUNS, then the game's parts (StunGrenadeItem
+EXPLOSIVES; ShotgunItem, GunAmmo, PatcherTool GUNS), then modded parts' class-name words, else MELEE. `Api.AllSections()` no longer
+lists WEAPONS; an Order setting with WEAPONS gets the three in its place, and any of the three left out goes where WEAPONS was.
+The game's vehicle lines (`[buyableVehiclesList]`, the Cruiser) are marked too and moved after the item sections under `VEHICLES:`
+(with no vehicles, "[No items in stock!]" stays as the game writes it). The end-game test also lists them.
+
 Debug test `--ss-endgame-test` (`SelfTest/EndgameTest.cs`, host, in the ship): unlocks every Company R&D project that sells
 something (Api.SetLevel, put back afterwards; the game isn't saved), opens STORE, prints `SSE page = ...` for the page and
 `SSE item = name -> section (mod)` per line, and fails on an empty heading, an OTHER item the tables know, or a section over 25

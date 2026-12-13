@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+- **WEAPONS is now three sections**, in the same place: MELEE (shovels, knives, the Jailbird, hammers, crowbars, axes ...), GUNS (shotguns and shells, the zap gun, rifles, rays ...) and EXPLOSIVES & TRAPS (grenades, mines, the stun grenade, scare horns, stasis mines ...). An end-game store had 30 weapons in one list. Mods and settings that name WEAPONS still work: those items are sorted into the three by their names (MELEE if nothing else fits). An Order setting that lists WEAPONS shows the three in its place.
+- **The Cruiser gets a VEHICLES heading** after the item sections. Before, it could look like part of another mod's block (such as LCGoldScrapMod's gold store).
+
 ## 0.2.3
 - Armor bought straight from the store (helmets, vests, plates, boots, harnesses ...) goes in the ARMOR section when another mod has made one (Company R&D does with Company Armor), otherwise in UTILITY.
 - Lategame Upgrades' portable teleporters and Peeper are UTILITY.
