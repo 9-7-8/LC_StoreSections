@@ -13,7 +13,7 @@ namespace StoreSectionsMod
     /// - postfix (first): takes the lines between the marks, groups them by section and puts them back, then removes the marks.
     /// Nothing else changes: Terminal.buyableItemsList keeps its order, so buy indexes, buy words, sales and other mods that
     /// refer to items by index all stay as they were, and each line is the game's own line, word for word, so mods that look
-    /// for an item's line (No Locked Doors) still find it. A line that names no store item (another mod's) goes in OTHER.</summary>
+    /// for an item's line (No Locked Doors) still find it. A line that names no store item (another mod's) goes where that mod asked through the Api, else in OTHER.</summary>
     [HarmonyPatch]
     internal static class StorePage
     {
@@ -23,8 +23,31 @@ namespace StoreSectionsMod
         [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPrefix, HarmonyPriority(Priority.Last)]
         static void Mark(ref string modifiedDisplayText)
         {
-            if (Plugin.Enabled.Value && modifiedDisplayText != null && modifiedDisplayText.Contains("[buyableItemsList]"))
-                modifiedDisplayText = modifiedDisplayText.Replace("[buyableItemsList]", Start + "[buyableItemsList]" + End);
+            const string token = "[buyableItemsList]";
+            if (!Plugin.Enabled.Value || modifiedDisplayText == null) return;
+            int at = modifiedDisplayText.IndexOf(token, System.StringComparison.Ordinal);
+            if (at < 0) return;
+            int stop = AddedLinesEnd(modifiedDisplayText, at + token.Length);
+            modifiedDisplayText = modifiedDisplayText.Substring(0, at) + Start + modifiedDisplayText.Substring(at, stop - at) + End
+                + modifiedDisplayText.Substring(stop).Replace(token, Start + token + End);
+        }
+
+        /// <summary>0.2.0: store lines another mod put straight after [buyableItemsList] before this runs (Company R&amp;D's
+        /// gear, Pegasus's hay), with at most one blank line before each mod's, are sorted with the game's lines too. Where they end.</summary>
+        static int AddedLinesEnd(string text, int from)
+        {
+            int j = from, end = from;
+            while (true)
+            {
+                int i = text.Length > j + 3 && text[j] == '\n' && text[j + 1] == '\n' && text[j + 2] == '*' ? j + 1 : j;   // one blank line between mods' lines
+                if (!(text.Length > i + 2 && text[i] == '\n' && text[i + 1] == '*' && text[i + 2] == ' ')) break;
+                j = i;
+                int k = text.IndexOf('\n', j + 1);
+                if (k < 0) k = text.Length;
+                if (text.IndexOf("  //  Price: $", j, k - j, System.StringComparison.Ordinal) < 0) break;
+                end = j = k;
+            }
+            return end;
         }
 
         [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPostfix, HarmonyPriority(Priority.First)]
@@ -45,7 +68,7 @@ namespace StoreSectionsMod
 
         static string Build(Terminal t, string list)
         {
-            var lines = list.Split('\n').Skip(1).ToList();   // each line starts with "\n"
+            var lines = list.Split('\n').Skip(1).Where(l => l.Length > 0).ToList();   // each line starts with "\n"; other mods' may follow a blank one
             if (lines.Count == 0 || !lines.All(l => l.StartsWith("* "))) return list;   // "[No items in stock!]", or not the game's list
 
             var items = t.buyableItemsList ?? new Item[0];
@@ -62,7 +85,7 @@ namespace StoreSectionsMod
                     if (!used.Contains(i) && items[i] != null && line.StartsWith("* " + items[i].itemName + "  //  Price: $")
                         && (found < 0 || items[i].itemName.Length > items[found].itemName.Length))
                         found = i;
-                string section = Sections.Other;
+                string section = Sections.ClassifyLine(line, overrides);
                 if (found >= 0)
                 {
                     used.Add(found);
@@ -78,7 +101,7 @@ namespace StoreSectionsMod
             {
                 if (bySection[s].Count == 0) continue;
                 if (!first) sb.Append('\n');
-                sb.Append('\n').Append(s).Append(':');
+                sb.Append('\n').Append(Sections.Heading(s)).Append(':');
                 foreach (var (line, _) in bySection[s]) sb.Append('\n').Append(line);
                 first = false;
             }

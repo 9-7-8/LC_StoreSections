@@ -107,6 +107,29 @@ namespace StoreSectionsMod
                 Finish();
             }
 
+            // 0.2.0: the Api, with a made-up section and a made-up line another mod adds after the game's list
+            void ApiChecks(Terminal t)
+            {
+                Api.AddSection("SSTEST", "Test section", 150);
+                Api.AddSection("SSTEST", "Test section", 150);
+                Api.AddSection("WEAPONS", "Not this", 999);   // built in: ignored
+                var all = Api.AllSections();
+                Check(all.Count(x => x == "SSTEST") == 1 && Array.IndexOf(all, "SSTEST") == Array.IndexOf(all, Sections.Weapons) + 1 && Api.HeadingOf("weapons") == "WEAPONS",
+                    "api_add_section", string.Join(", ", all));
+                Fact($"section_of = Shovel {Api.SectionOf("Shovel")}, Flashlight {Api.SectionOf("flashlight")}, made-up \"Laser sword\" {Api.SectionOf("Laser sword")}");
+                Check(Api.SectionOf("Shovel") == Sections.Weapons && Api.SectionOf("Laser sword") == Sections.Weapons, "api_section_of", "Shovel and \"Laser sword\" are WEAPONS");
+                Api.SetSection("Testing widget", "SSTEST");
+                var node = ScriptableObject.CreateInstance<TerminalNode>();
+                string page = t.TextPostProcess("[buyableItemsList]\n\n* Testing widget  //  Price: $5\n\nEND", node);
+                var pl = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+                int h = pl.IndexOf("Test section:"), w = pl.IndexOf("* Testing widget  //  Price: $5"), tools = pl.FindIndex(l => l.Trim() == "TOOLS:");
+                Check(h >= 0 && w == h + 1 && (tools < 0 || h < tools) && pl.Count(l => l.Contains("Testing widget")) == 1 && page.Contains("END"),
+                    "api_added_line_sorted", $"heading at {h}, line at {w}, TOOLS at {tools}");
+                Api.Chosen.Remove("testing widget");
+                Api.Added.Remove("SSTEST");
+                UnityEngine.Object.Destroy(node);
+            }
+
             void Steps(Terminal t)
             {
                 // the first-ever welcome page takes any word to go on
@@ -115,10 +138,12 @@ namespace StoreSectionsMod
                 // 1-2. the store page
                 string page = Type(t, "store");
                 var lines = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
-                var known = Sections.OrderList(Sections.ParseOverrides());
+                var known = Sections.OrderList(Sections.ParseOverrides()).Select(Sections.Heading).ToList();
                 var headings = lines.Select(l => l.Trim()).Where(l => l.EndsWith(":") && known.Contains(l.TrimEnd(':'))).Select(l => l.TrimEnd(':')).ToList();
                 Fact($"store_headings = {string.Join(", ", headings)}");
                 Check(headings.Count > 0 && headings[0] == Sections.Weapons, "weapons_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store page");
+
+                ApiChecks(t);
 
                 var inStore = t.buyableItemsList.Where(x => x != null).Select(x => x.itemName).ToList();
                 var bad = new List<string>();

@@ -27,6 +27,7 @@ TOOLS:
 - **Nothing else changes.** Buy words, prices and sales work exactly as before, and the store's own item order is
   untouched, so saves and other mods aren't affected.
 - **Only your own terminal.** Nobody else in the lobby needs it.
+- **Other mods can add their own sections** (Silver Bars, Pegasus, Company R&D do), and put their items in the usual ones.
 
 ## Settings
 

@@ -46,9 +46,37 @@ First match wins:
 6. Words in the item's name.
 7. OTHER.
 
-Other mods (0.1.1): `StoreSectionsMod.Api.SetSection(string itemName, string section)` (`Api.cs`) is checked right after
-`Sections/Overrides`; sections only named there go after `Sections/Order`'s, above OTHER. Silver Bars calls it by reflection
-for its five bars (SILVER BARS).
+## Public API (for other mods)
+
+`StoreSectionsMod.Api` (`Api.cs`). Use it as a soft dependency (`[BepInDependency("nine78.storesections", SoftDependency)]`)
+and call it by reflection, so your mod works without Store Sections. Names and parameters won't change.
+
+| Member | Since | What it does |
+|---|---|---|
+| `const string Weapons, Tools, Lights, Utility, Fun, Other` | 0.2.0 | The built-in section ids. |
+| `void AddSection(string id, string heading, int order)` | 0.2.0 | Adds a section, or updates its heading and place (calling it again is fine). `heading` null = the id. `order`: WEAPONS 100, TOOLS 200, LIGHTS 300, UTILITY 400, FUN 500; OTHER is always last; `DefaultOrder` = 600 (after FUN). Built-in sections can't be changed. |
+| `void AddSection(string id)` | 0.2.0 | `AddSection(id, id, 600)`. |
+| `void SetSection(string itemName, string section)` | 0.1.1 | Puts an item (by its store name, case ignored) in a built-in or added section. |
+| `string SectionOf(string itemName)` | 0.2.0 | The section the item would go in now; a name the game doesn't know is sorted by its words. Lets you put your item where it naturally fits. |
+| `string[] AllSections()` | 0.2.0 | The section ids top to bottom, empty ones too. |
+| `string HeadingOf(string section)` | 0.2.0 | The heading shown for a section. |
+
+```csharp
+var api = AccessTools.TypeByName("StoreSectionsMod.Api");
+AccessTools.Method(api, "AddSection", new[] { typeof(string), typeof(string), typeof(int) })?.Invoke(null, new object[] { "PEGASUS", "PEGASUS", 600 });
+AccessTools.Method(api, "SetSection")?.Invoke(null, new object[] { "Saddlebag", "PEGASUS" });
+```
+
+Rules: the player's `Sections/Overrides` win over the API; a section the player lists in `Sections/Order` is placed there;
+added sections not listed go before the first listed section with a higher order number; sections only named by
+`Overrides` or `SetSection` without `AddSection` go after those, above OTHER. Empty sections are hidden.
+
+Lines another mod writes onto the page itself (not items in `Terminal.buyableItemsList`) are sorted too since 0.2.0, if
+the mod adds them in a `TextPostProcess` prefix straight after `[buyableItemsList]` (`\n* name  //  Price: $n`, with
+at most one blank line before each mod's lines). Such a line goes where `SetSection` put its name, else OTHER.
+
+Used by: Silver Bars (SILVER BARS), Pegasus (PEGASUS), Company R&D (its gear into the built-in sections; COMPANY R&D and
+ARMOR for the rest).
 
 Vehicles (`[buyableVehiclesList]`), ship upgrades and decor are separate lists on the page and aren't changed.
 

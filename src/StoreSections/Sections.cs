@@ -10,7 +10,7 @@ using UnityEngine;
 namespace StoreSectionsMod
 {
     /// <summary>Which section a store item goes in. In order, the first that applies:
-    /// 1. the Sections/Overrides setting ("Item name = SECTION");
+    /// 1. the Sections/Overrides setting ("Item name = SECTION"), then another mod's choice through the Api;
     /// 2. WEAPONS when its prefab has one of the game's weapon parts (Shovel, KnifeItem, ShotgunItem, GunAmmo,
     ///    StunGrenadeItem, PatcherTool, or one built on them) or the item is marked a defensive weapon (Item.isDefensiveWeapon);
     /// 3. ReservedItemSlotCore's slots, when installed: items in a "weapons"/"ranged_weapons"/ammo slot are WEAPONS,
@@ -57,12 +57,29 @@ namespace StoreSectionsMod
 
         internal static string Normalize(string section) => (section ?? "").Trim().ToUpperInvariant();
 
-        /// <summary>The sections top to bottom: the Order setting, then sections only Overrides names, then OTHER.</summary>
+        /// <summary>A built-in section's place for other mods' order numbers (WEAPONS 100 ... FUN 500, OTHER last); 0 if
+        /// it isn't built in.</summary>
+        internal static int BuiltInRank(string s) =>
+            s == Weapons ? 100 : s == Tools ? 200 : s == Lights ? 300 : s == Utility ? 400 : s == Fun ? 500 : s == Other ? int.MaxValue : 0;
+
+        static int Rank(string s) => BuiltInRank(s) != 0 ? BuiltInRank(s) : Api.Added.TryGetValue(s, out var a) ? a.Order : 0;
+
+        /// <summary>The text shown above a section: its own heading if another mod gave one, else the id.</summary>
+        internal static string Heading(string s) => Api.Added.TryGetValue(s, out var a) ? a.Heading : s;
+
+        /// <summary>The sections top to bottom: the Order setting; then sections other mods added (0.2.0), each put before the
+        /// first section with a higher order number; then sections only Overrides or other mods' items name; then OTHER.</summary>
         internal static List<string> OrderList(Dictionary<string, string> overrides)
         {
             var list = new List<string>();
             foreach (var s in (Plugin.Order.Value ?? "").Split(',').Select(Normalize))
                 if (s.Length > 0 && s != Other && !list.Contains(s)) list.Add(s);
+            foreach (var kv in Api.Added.OrderBy(kv => kv.Value.Order).ThenBy(kv => kv.Value.Seq))
+            {
+                if (list.Contains(kv.Key)) continue;
+                int at = list.FindIndex(x => Rank(x) > kv.Value.Order);
+                if (at < 0) list.Add(kv.Key); else list.Insert(at, kv.Key);
+            }
             foreach (var s in overrides.Values)
                 if (s != Other && !list.Contains(s)) list.Add(s);
             foreach (var s in Api.Chosen.Values)
@@ -83,6 +100,36 @@ namespace StoreSectionsMod
                 if (name.Length > 0 && section.Length > 0) map[name] = section;
             }
             return map;
+        }
+
+        /// <summary>A line on the store page that names no store item (another mod writes it itself, "* name  //  Price: $n"):
+        /// the player's overrides, then other mods' choices, by that name; else OTHER (0.2.0).</summary>
+        internal static string ClassifyLine(string line, Dictionary<string, string> overrides)
+        {
+            int end = line.IndexOf("  //  ", StringComparison.Ordinal);
+            if (!line.StartsWith("* ") || end < 2) return Other;
+            string name = line.Substring(2, end - 2).Trim().ToLowerInvariant();
+            if (overrides.TryGetValue(name, out var chosen)) return chosen;
+            return Api.Chosen.TryGetValue(name, out var asked) ? asked : Other;
+        }
+
+        /// <summary>For Api.SectionOf: the store's item (or else the game's) with this name, sorted as on the page; a name
+        /// the game doesn't know goes by overrides, other mods' choices and the words in it.</summary>
+        internal static string ClassifyName(string itemName)
+        {
+            string name = (itemName ?? "").Trim().ToLowerInvariant();
+            if (name.Length == 0) return Other;
+            var overrides = ParseOverrides();
+            bool Named(Item i) => i != null && (i.itemName ?? "").Trim().ToLowerInvariant() == name;
+            var t = UnityEngine.Object.FindObjectOfType<Terminal>();
+            var item = t?.buyableItemsList?.FirstOrDefault(Named) ?? StartOfRound.Instance?.allItemsList?.itemsList?.FirstOrDefault(Named);
+            if (item != null) return Classify(item, overrides, ReservedSlots());
+            if (overrides.TryGetValue(name, out var chosen)) return chosen;
+            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;
+            var nameWords = new HashSet<string>(NameWords(itemName));
+            foreach (var (section, words) in Words)
+                if (nameWords.Overlaps(words)) return section;
+            return Other;
         }
 
         internal static string Classify(Item item, Dictionary<string, string> overrides, Dictionary<string, string> reserved)
