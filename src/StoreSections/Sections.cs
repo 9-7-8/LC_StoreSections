@@ -19,6 +19,7 @@ namespace StoreSectionsMod
     ///    walkie-talkie, radar booster, belt bag UTILITY; boombox, whoopie cushion, noisemakers, soccer ball FUN;
     /// 5. words in the names of the prefab's own (modded) parts, split at capitals ("MeleeWeapon", "ZapGun"), weapon words first;
     /// 6. words in the item's name;
+    /// (0.2.1: items known by name, such as Jailbird or Medical Kit, come right after another mod's choice);
     /// 7. OTHER.</summary>
     internal static class Sections
     {
@@ -39,12 +40,37 @@ namespace StoreSectionsMod
         // whole words, lower case; checked in this order, so a "flashlight gun" is a weapon
         static readonly (string section, HashSet<string> words)[] Words =
         {
-            (Weapons, Set("weapon weapons melee firearm gun guns shotgun rifle pistol revolver glock smg uzi launcher rocket flaregun knife knives sword katana machete blade dagger axe hatchet mace spear hammer sledgehammer crowbar bat club baton shovel grenade grenades shells ammo bullets taser")),
-            (Lights, Set("flashlight flashlights light lamp lantern glowstick flare torch headlamp")),
-            (Tools, Set("tool tools ladder lockpick lockpicker jetpack spray paint weed killer tzp inhalant key grapple hook zipline wrench drill cart wheelbarrow")),
-            (Utility, Set("walkie talkie radio radar booster tracker map scanner detector bag battery batteries defibrillator medkit camera binoculars teleporter storage")),
-            (Fun, Set("boombox plush plushie toy horn airhorn ball cushion whoopie music guitar drum")),
+            (Weapons, Set("weapon weapons melee firearm gun guns shotgun rifle pistol revolver glock smg uzi launcher rocket flaregun knife knives sword katana machete blade dagger axe hatchet mace spear hammer sledgehammer crowbar bat club baton shovel grenade grenades shells ammo bullets taser pipe pickaxe pincers jailbird whip scythe cleaver nunchucks")),
+            (Lights, Set("flashlight flashlights light lamp handlamp lantern glowstick flare torch headlamp")),
+            (Tools, Set("tool tools ladder lockpick lockpicker jetpack spray paint weed killer tzp inhalant key grapple hook zipline wrench drill cart wheelbarrow blowtorch welder crowbar controller remote")),
+            (Utility, Set("walkie talkie radio radar booster tracker map scanner detector bag battery batteries defibrillator medkit med medic medical bandage bandages heal healing kit injector autoinjector syringe goggles nightvision camera binoculars teleporter storage amnestics")),
+            (Fun, Set("boombox plush plushie toy horn airhorn ball cushion whoopie music guitar drum phone duck die dice pickle")),
         };
+
+        /// <summary>0.2.1: store items known by name (lower case); these win over the parts and the words.</summary>
+        static readonly Dictionary<string, string> Known = new Dictionary<string, string>
+        {
+            ["jailbird"] = Weapons, ["pincers"] = Weapons,
+            ["handlamp"] = Lights,
+            ["night vision goggles"] = Utility, ["medical kit"] = Utility, ["bandages"] = Utility, ["productivity autoinjector"] = Utility, ["amnestics"] = Utility,
+            ["blowtorch"] = Tools, ["shift controller"] = Tools,
+            ["duck"] = Fun, ["gentle duck"] = Fun, ["garfield phone"] = Fun, ["pickle on a stick"] = Fun, ["emergency die"] = Fun,
+        };
+
+        /// <summary>The item name at the start of a store line ("* name  //  Price: $n"), or the line itself.</summary>
+        internal static string LineName(string line)
+        {
+            int end = line.IndexOf("  //  ", StringComparison.Ordinal);
+            return line.StartsWith("* ") && end >= 2 ? line.Substring(2, end - 2).Trim() : line;
+        }
+
+        static string ByWords(string itemName)
+        {
+            var nameWords = new HashSet<string>(NameWords(itemName));
+            foreach (var (section, words) in Words)
+                if (nameWords.Overlaps(words)) return section;
+            return Other;
+        }
 
         static HashSet<string> Set(string s) => new HashSet<string>(s.Split(' '));
 
@@ -108,9 +134,10 @@ namespace StoreSectionsMod
         {
             int end = line.IndexOf("  //  ", StringComparison.Ordinal);
             if (!line.StartsWith("* ") || end < 2) return Other;
-            string name = line.Substring(2, end - 2).Trim().ToLowerInvariant();
+            string shown = LineName(line), name = shown.ToLowerInvariant();
             if (overrides.TryGetValue(name, out var chosen)) return chosen;
-            return Api.Chosen.TryGetValue(name, out var asked) ? asked : Other;
+            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;
+            return Known.TryGetValue(name, out var known) ? known : ByWords(shown);   // 0.2.1
         }
 
         /// <summary>For Api.SectionOf: the store's item (or else the game's) with this name, sorted as on the page; a name
@@ -126,10 +153,7 @@ namespace StoreSectionsMod
             if (item != null) return Classify(item, overrides, ReservedSlots());
             if (overrides.TryGetValue(name, out var chosen)) return chosen;
             if (Api.Chosen.TryGetValue(name, out var asked)) return asked;
-            var nameWords = new HashSet<string>(NameWords(itemName));
-            foreach (var (section, words) in Words)
-                if (nameWords.Overlaps(words)) return section;
-            return Other;
+            return Known.TryGetValue(name, out var known) ? known : ByWords(itemName);
         }
 
         internal static string Classify(Item item, Dictionary<string, string> overrides, Dictionary<string, string> reserved)
@@ -138,6 +162,7 @@ namespace StoreSectionsMod
             string name = (item.itemName ?? "").Trim().ToLowerInvariant();
             if (overrides.TryGetValue(name, out var chosen)) return chosen;
             if (Api.Chosen.TryGetValue(name, out var asked)) return asked;   // another mod's choice (0.1.1)
+            if (Known.TryGetValue(name, out var known)) return known;         // known by name (0.2.1)
 
             var parts = item.spawnPrefab != null ? item.spawnPrefab.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).ToArray() : new MonoBehaviour[0];
             if (item.isDefensiveWeapon || parts.Any(c => WeaponParts.Any(w => w.IsInstanceOfType(c)))) return Weapons;

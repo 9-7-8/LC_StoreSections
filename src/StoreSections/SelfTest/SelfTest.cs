@@ -130,6 +130,39 @@ namespace StoreSectionsMod
                 UnityEngine.Object.Destroy(node);
             }
 
+            /// <summary>0.2.1: a FACT per store item, and per Company R&amp;D gear item (locked or not, Company Armor's too, through
+            /// CompanyRnD.Api.GetCarriedGear(true)): the section Api.SectionOf gives and the mod the item comes from.</summary>
+            void ListAll(Terminal t)
+            {
+                string From(Item it)
+                {
+                    try
+                    {
+                        var asm = it?.spawnPrefab?.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).Select(c => c.GetType().Assembly.GetName().Name)
+                            .FirstOrDefault(n => n != "Assembly-CSharp" && !n.StartsWith("Unity") && !n.StartsWith("UnityEngine"));
+                        return asm ?? "the game (or a mod using only the game's parts)";
+                    }
+                    catch { return "?"; }
+                }
+                var all = StartOfRound.Instance?.allItemsList?.itemsList ?? new List<Item>();
+                int n = 0;
+                foreach (var it in t.buyableItemsList.Where(x => x != null))
+                    Fact($"store_item_{++n} = {it.itemName} -> {Api.SectionOf(it.itemName)} (from {From(it)})");
+                try
+                {
+                    var crd = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("CompanyRnD.Api"), "GetCarriedGear", new[] { typeof(bool) });
+                    if (crd == null) { Fact("crd_gear = Company R&D isn't loaded"); return; }
+                    var names = crd.Invoke(null, new object[] { true }) as string[] ?? new string[0];
+                    int k = 0;
+                    foreach (var name in names)
+                    {
+                        var it = all.FirstOrDefault(x => x != null && x.itemName == name);
+                        Fact($"crd_gear_{++k} = {name} -> {Api.SectionOf(name)} (from {(it != null ? From(it) : "no item")})");
+                    }
+                }
+                catch (Exception e) { Fact("crd_gear = couldn't list: " + e.Message); }
+            }
+
             void Steps(Terminal t)
             {
                 // the first-ever welcome page takes any word to go on
@@ -144,6 +177,7 @@ namespace StoreSectionsMod
                 Check(headings.Count > 0 && headings[0] == Sections.Weapons, "weapons_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store page");
 
                 ApiChecks(t);
+                ListAll(t);
 
                 var inStore = t.buyableItemsList.Where(x => x != null).Select(x => x.itemName).ToList();
                 var bad = new List<string>();

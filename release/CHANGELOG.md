@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+- Fewer items in OTHER: more modded items are recognised. By name: Jailbird and Pincers are WEAPONS; the Handlamp is LIGHTS; Night Vision Goggles, Medical Kit, Bandages, Productivity Autoinjector and Amnestics are UTILITY; the Blowtorch and Shift Controller are TOOLS; the Duck, Gentle Duck, Garfield Phone, Pickle On A Stick and Emergency Die are FUN. By words in their names too (pipe, pickaxe; med, bandage, heal, kit, injector, goggles; blowtorch, controller; phone, duck, dice ...), so similar items from other mods sort the same way.
+- The log's summary line shows another mod's store line by its name only.
+
 ## 0.2.0
 - A public API for other mods: `AddSection(id, heading, order)` for their own sections (placed among the built-in ones by
   order number), `SetSection` for the built-in sections too, `SectionOf(itemName)`, `AllSections()`, `HeadingOf(section)`,

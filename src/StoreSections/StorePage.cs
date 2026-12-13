@@ -92,7 +92,7 @@ namespace StoreSectionsMod
                     section = Sections.Classify(items[found], overrides, reserved);
                 }
                 if (!bySection.ContainsKey(section)) section = Sections.Other;
-                bySection[section].Add((line, found >= 0 ? items[found].itemName : line));
+                bySection[section].Add((line, found >= 0 ? items[found].itemName : Sections.LineName(line)));
             }
 
             var sb = new StringBuilder();

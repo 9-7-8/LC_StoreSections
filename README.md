@@ -44,6 +44,11 @@ First match wins:
 5. Words in the class names of the prefab's modded parts and their base classes (split at capitals: `MeleeWeapon`,
    `ZapGun`), weapon words first. Unity and TMPro classes are skipped.
 6. Words in the item's name.
+
+Since 0.2.1, items known by name (`Sections.Known`: Jailbird, Pincers WEAPONS; Handlamp LIGHTS; Night Vision Goggles, Medical Kit,
+Bandages, Productivity Autoinjector, Amnestics UTILITY; Blowtorch, Shift Controller TOOLS; Duck, Gentle Duck, Garfield Phone, Pickle On
+A Stick, Emergency Die FUN) come right after Overrides and the API, before step 2; and the word lists are longer. Store lines another mod
+writes itself are sorted by Overrides, the API, the known names and then their words.
 7. OTHER.
 
 ## Public API (for other mods)
