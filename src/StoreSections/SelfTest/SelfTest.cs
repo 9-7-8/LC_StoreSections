@@ -1,0 +1,178 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace StoreSectionsMod
+{
+    /// <summary>Debug builds only (never in a release): with --ss-test on the command line, once the local player is in the
+    /// ship, opens the terminal and types through the game's own path (the input field's text, then Terminal.OnSubmit, so
+    /// ParsePlayerSentence and LoadNewNode run as for a person):
+    /// 1. "store": the first section heading on the page is WEAPONS, and each vanilla store item has exactly one line;
+    /// 2. "buy shovel", then "confirm": the credits drop by the shovel's price and a shovel is in the order;
+    /// 3. puts the credits and the order back (host only; a client can't take an order back), then leaves the terminal.
+    /// Lines start "SS FACT" / "SS PASS|FAIL"; the last line is "SS RESULT PASSED" or "SS RESULT FAILED: reason".</summary>
+    internal static class SelfTest
+    {
+        static readonly string[] VanillaItems =
+        {
+            "Walkie-talkie", "Flashlight", "Shovel", "Lockpicker", "Pro-flashlight", "Stun grenade", "Boombox", "TZP-Inhalant",
+            "Zap gun", "Jetpack", "Extension ladder", "Radar-booster", "Spray paint", "Weed killer", "Belt bag",
+        };
+
+        internal static void Start()
+        {
+            if (!Environment.GetCommandLineArgs().Contains("--ss-test")) return;
+            var go = new GameObject("StoreSectionsSelfTest") { hideFlags = HideFlags.HideAndDontSave };
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            go.AddComponent<Runner>();
+            Plugin.Log.LogInfo("SS FACT test = on");
+        }
+
+        class Runner : MonoBehaviour
+        {
+            readonly List<string> failed = new List<string>();
+            bool started;
+            float waited;
+
+            void Check(bool ok, string key, string detail)
+            {
+                Plugin.Log.LogInfo($"SS {(ok ? "PASS" : "FAIL")} {key}: {detail}");
+                if (!ok) failed.Add(key);
+            }
+
+            static bool Host => GameNetworkManager.Instance != null && GameNetworkManager.Instance.isHostingGame;
+
+            static void Fact(string s) => Plugin.Log.LogInfo("SS FACT " + s);
+
+            void Finish(string reason = null)
+            {
+                if (reason == null && failed.Count > 0) reason = string.Join(", ", failed);
+                Plugin.Log.LogInfo(reason == null ? "SS RESULT PASSED" : "SS RESULT FAILED: " + reason);
+                Destroy(gameObject);
+            }
+
+            void Update()
+            {
+                if (started) return;
+                waited += Time.unscaledDeltaTime;
+                if (waited > 900f) { started = true; Finish("no player in the ship within 15 minutes"); return; }
+                var sor = StartOfRound.Instance;
+                var me = sor?.localPlayerController;
+                if (me == null || me.isPlayerDead || !me.isInHangarShipRoom) return;
+                var t = FindObjectOfType<Terminal>();
+                if (t == null || t.terminalNodes == null || t.buyableItemsList == null || t.buyableItemsList.Length == 0) return;
+                started = true;
+                StartCoroutine(Run(t));
+            }
+
+            /// <summary>Types the words into the terminal's input field as a keyboard would and presses Enter (OnSubmit).
+            /// The field's change event normally counts the typed letters (Terminal.TextChanged); if that event didn't run
+            /// (the screen's field still switching on), the count is set the same way it would have been.</summary>
+            static string Type(Terminal t, string words)
+            {
+                string before = t.screenText.text;
+                t.screenText.text = before + words;
+                if (t.textAdded != words.Length || t.currentText != before + words)
+                {
+                    Fact($"typed_count_set_directly = \"{words}\" (textAdded was {t.textAdded})");
+                    t.modifyingText = false;
+                    t.currentText = t.screenText.text;
+                    t.textAdded = words.Length;
+                }
+                t.OnSubmit();
+                return t.screenText.text;
+            }
+
+            IEnumerator Run(Terminal t)
+            {
+                yield return new WaitForSecondsRealtime(5f);   // let the ship and the terminal's synced values settle
+                var sor = StartOfRound.Instance;
+                Fact($"where = {(sor.inShipPhase ? "orbit" : sor.shipHasLanded ? "landed" : "travelling")}, host={Host}, enabled={Plugin.Enabled.Value}");
+                bool opened = false;
+                try
+                {
+                    t.BeginUsingTerminal();
+                    opened = true;
+                }
+                catch (Exception e) { Finish("couldn't open the terminal: " + e.Message); yield break; }
+                yield return new WaitForSecondsRealtime(0.5f);
+
+                try { Steps(t); }
+                catch (Exception e) { failed.Add("exception: " + e.GetType().Name + " " + e.Message); Plugin.Log.LogError(e); }
+
+                if (opened) { try { t.QuitTerminal(); } catch (Exception e) { Fact("quit_terminal_error = " + e.Message); } }
+                yield return new WaitForSecondsRealtime(0.5f);
+                Finish();
+            }
+
+            void Steps(Terminal t)
+            {
+                // the first-ever welcome page takes any word to go on
+                for (int i = 0; i < 3 && t.currentNode != null && t.currentNode.acceptAnything; i++) Type(t, "help");
+
+                // 1-2. the store page
+                string page = Type(t, "store");
+                var lines = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+                var known = Sections.OrderList(Sections.ParseOverrides());
+                var headings = lines.Select(l => l.Trim()).Where(l => l.EndsWith(":") && known.Contains(l.TrimEnd(':'))).Select(l => l.TrimEnd(':')).ToList();
+                Fact($"store_headings = {string.Join(", ", headings)}");
+                Check(headings.Count > 0 && headings[0] == Sections.Weapons, "weapons_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store page");
+
+                var inStore = t.buyableItemsList.Where(x => x != null).Select(x => x.itemName).ToList();
+                var bad = new List<string>();
+                int vanilla = 0;
+                foreach (var name in VanillaItems)
+                {
+                    var real = inStore.FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+                    if (real == null) { Fact($"not_in_store = {name}"); continue; }
+                    vanilla++;
+                    int n = lines.Count(l => l.StartsWith("* " + real + "  //  Price: $"));
+                    if (n != 1) bad.Add($"{real} x{n}");
+                }
+                Check(vanilla >= 10 && bad.Count == 0, "vanilla_items_once",
+                    bad.Count > 0 ? "not exactly once: " + string.Join(", ", bad) : $"{vanilla} vanilla items, each listed once ({inStore.Count} in the store)");
+
+                // 3. buy a shovel
+                int idx = Array.FindIndex(t.buyableItemsList, x => x != null && string.Equals(x.itemName, "Shovel", StringComparison.OrdinalIgnoreCase));
+                if (idx < 0) { Check(false, "buy_shovel", "no Shovel in the store"); return; }
+                int price = (int)(t.buyableItemsList[idx].creditsWorth * (t.itemSalesPercentages[idx] / 100f));
+                int creditsStart = t.groupCredits, countStart = t.orderedItemsFromTerminal.Count, dropStart = t.numberOfItemsInDropship;
+                bool toppedUp = false;
+                if (t.groupCredits < price && Host)
+                {
+                    t.groupCredits = price + 100;   // the test's own credits; put back below
+                    toppedUp = true;
+                    Fact($"credits_topped_up = {creditsStart} -> {t.groupCredits}");
+                }
+                int creditsBefore = t.groupCredits;
+                Fact($"before_buy = credits {creditsBefore}, shovel price {price}, ordered {countStart}, in dropship {dropStart}");
+
+                Type(t, "buy shovel");
+                bool confirmPage = t.currentNode != null && t.currentNode.isConfirmationNode;
+                Check(confirmPage, "buy_shovel_asks_confirm", confirmPage ? $"confirm page (buyItemIndex {t.currentNode.buyItemIndex}, shovel {idx})" : $"page was \"{t.currentNode?.name}\"");
+                Type(t, "confirm");
+
+                int creditsAfter = t.groupCredits, dropAfter = t.numberOfItemsInDropship;
+                bool inOrder = Host ? t.orderedItemsFromTerminal.Count == countStart + 1 && t.orderedItemsFromTerminal.Last() == idx
+                                          : dropAfter == dropStart + 1;   // a client sends its order to the host and clears its list
+                Fact($"after_buy = credits {creditsAfter}, ordered [{string.Join(",", t.orderedItemsFromTerminal)}], in dropship {dropAfter}");
+                Check(creditsAfter == creditsBefore - price, "credits_dropped_by_price", $"{creditsBefore} -> {creditsAfter}, price {price}");
+                Check(inOrder, "shovel_in_order", Host ? $"orderedItemsFromTerminal {countStart} -> {t.orderedItemsFromTerminal.Count}, last {(t.orderedItemsFromTerminal.Count > 0 ? t.orderedItemsFromTerminal.Last() : -1)} (shovel {idx})"
+                                                             : $"numberOfItemsInDropship {dropStart} -> {dropAfter}");
+
+                // 4. put it back
+                if (Host)
+                {
+                    int at = t.orderedItemsFromTerminal.LastIndexOf(idx);
+                    if (inOrder && at >= 0) t.orderedItemsFromTerminal.RemoveAt(at);
+                    t.groupCredits = creditsStart;
+                    t.SyncGroupCreditsClientRpc(creditsStart, dropStart);
+                    Fact($"restored = credits {t.groupCredits}, ordered {t.orderedItemsFromTerminal.Count}, in dropship {t.numberOfItemsInDropship}{(toppedUp ? " (top-up removed)" : "")}");
+                }
+                else Fact("restored = no (a client can't take back credits or an order; the host keeps them)");
+            }
+        }
+    }
+}

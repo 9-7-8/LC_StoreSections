@@ -35,6 +35,9 @@ namespace StoreSectionsMod
                 "The item name is the one in the store (case doesn't matter); the section can be one of the usual ones or a new one. These win over the mod's own sorting. Takes effect at once.");
             LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides" });
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
+#if DEBUG
+            SelfTest.Start();
+#endif
             Log.LogInfo($"{Name} {Version} loaded{(Enabled.Value ? "" : "; it's turned off in the settings")}");
         }
     }
