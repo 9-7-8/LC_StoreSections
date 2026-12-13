@@ -48,7 +48,18 @@ First match wins:
 Since 0.2.1, items known by name (`Sections.Known`: Jailbird, Pincers WEAPONS; Handlamp LIGHTS; Night Vision Goggles, Medical Kit,
 Bandages, Productivity Autoinjector, Amnestics, SCP Container (0.2.2) UTILITY; Blowtorch, Shift Controller TOOLS; Duck, Gentle Duck, Garfield Phone, Pickle On
 A Stick, Emergency Die FUN) come right after Overrides and the API, before step 2; and the word lists are longer. Store lines another mod
-writes itself are sorted by Overrides, the API, the known names and then their words. Since 0.2.2, "cutter(s)" means TOOLS ahead of the weapon words.
+writes itself are sorted by Overrides, the API, the known names and then their words. Since 0.2.2, "cutter(s)" means TOOLS ahead of the weapon words. Since 0.2.3, armor words (armor, vest, helmet, plate, boots,
+harness, gorget ...) mean ARMOR if another mod added that section (Company R&D does), else UTILITY; and `tele`, `portable`, `peeper`
+are UTILITY (Lategame Upgrades' Portable Tele, Advanced Portable Tele, Peeper).
+
+Empty sections: the page is regrouped every time it's drawn (`Terminal.TextPostProcess`), and a heading is only written when its
+section has a line, so an empty section (built-in or added) never shows, and one appears the next time the page is opened after
+something in it becomes buyable (research, upgrades), without a restart.
+
+Debug test `--ss-endgame-test` (`SelfTest/EndgameTest.cs`, host, in the ship): unlocks every Company R&D project that sells
+something (Api.SetLevel, put back afterwards; the game isn't saved), opens STORE, prints `SSE page = ...` for the page and
+`SSE item = name -> section (mod)` per line, and fails on an empty heading, an OTHER item the tables know, or a section over 25
+items. Last line `SSE RESULT PASSED|FAILED: ...`.
 7. OTHER.
 
 ## Public API (for other mods)

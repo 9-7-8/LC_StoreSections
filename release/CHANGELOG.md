@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+- Armor bought straight from the store (helmets, vests, plates, boots, harnesses ...) goes in the ARMOR section when another mod has made one (Company R&D does with Company Armor), otherwise in UTILITY.
+- Lategame Upgrades' portable teleporters and Peeper are UTILITY.
+- Sections with nothing in them stay hidden, for the usual sections and other mods' alike, and a section shows up as soon as something in it can be bought (research or an upgrade unlocking it), without a restart: the page is sorted afresh each time it's opened.
+
 ## 0.2.2
 - Cutters (such as web cutters) are TOOLS, not WEAPONS, and the SCP Container is UTILITY. Cat food, the SCP-999 jar and the gold store's items stay in OTHER.
 

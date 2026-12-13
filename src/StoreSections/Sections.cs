@@ -41,10 +41,11 @@ namespace StoreSectionsMod
         static readonly (string section, HashSet<string> words)[] Words =
         {
             (Tools, Set("cutter cutters")),   // 0.2.2: before the weapon words (web cutters are a tool)
+            (ArmorIfAdded, Set("armor armour armored armoured vest helmet helm kevlar gorget harness plate boots greaves cuirass pauldron bracer bracers")),   // 0.2.3
             (Weapons, Set("weapon weapons melee firearm gun guns shotgun rifle pistol revolver glock smg uzi launcher rocket flaregun knife knives sword katana machete blade dagger axe hatchet mace spear hammer sledgehammer crowbar bat club baton shovel grenade grenades shells ammo bullets taser pipe pickaxe pincers jailbird whip scythe cleaver nunchucks")),
             (Lights, Set("flashlight flashlights light lamp handlamp lantern glowstick flare torch headlamp")),
             (Tools, Set("tool tools ladder lockpick lockpicker jetpack spray paint weed killer tzp inhalant key grapple hook zipline wrench drill cart wheelbarrow blowtorch welder crowbar controller remote")),
-            (Utility, Set("walkie talkie radio radar booster tracker map scanner detector bag battery batteries defibrillator medkit med medic medical bandage bandages heal healing kit injector autoinjector syringe goggles nightvision camera binoculars teleporter storage amnestics container")),
+            (Utility, Set("walkie talkie radio radar booster tracker map scanner detector bag battery batteries defibrillator medkit med medic medical bandage bandages heal healing kit injector autoinjector syringe goggles nightvision camera binoculars teleporter tele portable peeper storage amnestics container")),
             (Fun, Set("boombox plush plushie toy horn airhorn ball cushion whoopie music guitar drum phone duck die dice pickle")),
         };
 
@@ -54,7 +55,7 @@ namespace StoreSectionsMod
             ["jailbird"] = Weapons, ["pincers"] = Weapons,
             ["handlamp"] = Lights,
             ["night vision goggles"] = Utility, ["medical kit"] = Utility, ["bandages"] = Utility, ["productivity autoinjector"] = Utility, ["amnestics"] = Utility,
-            ["blowtorch"] = Tools, ["shift controller"] = Tools, ["scp container"] = Utility,
+            ["blowtorch"] = Tools, ["shift controller"] = Tools, ["scp container"] = Utility, ["peeper"] = Utility, ["portable tele"] = Utility, ["advanced portable tele"] = Utility,
             ["duck"] = Fun, ["gentle duck"] = Fun, ["garfield phone"] = Fun, ["pickle on a stick"] = Fun, ["emergency die"] = Fun,
         };
 
@@ -65,13 +66,20 @@ namespace StoreSectionsMod
             return line.StartsWith("* ") && end >= 2 ? line.Substring(2, end - 2).Trim() : line;
         }
 
-        static string ByWords(string itemName)
+        /// <summary>0.2.3: armor goes to an ARMOR section when another mod added one (Company R&amp;D does with Company Armor),
+        /// else to UTILITY. Store Sections never adds sections of its own.</summary>
+        const string ArmorIfAdded = "ARMOR?";
+        static string Resolve(string section) => section != ArmorIfAdded ? section : Api.Added.ContainsKey("ARMOR") ? "ARMOR" : Utility;
+
+        internal static string ByWords(string itemName)
         {
             var nameWords = new HashSet<string>(NameWords(itemName));
             foreach (var (section, words) in Words)
-                if (nameWords.Overlaps(words)) return section;
+                if (nameWords.Overlaps(words)) return Resolve(section);
             return Other;
         }
+
+        internal static bool KnownName(string itemName) => Known.ContainsKey((itemName ?? "").Trim().ToLowerInvariant());
 
         static HashSet<string> Set(string s) => new HashSet<string>(s.Split(' '));
 
@@ -181,10 +189,10 @@ namespace StoreSectionsMod
                     foreach (var w in TypeWords(t.Name)) typeWords.Add(w);
                 }
             foreach (var (section, words) in Words)
-                if (typeWords.Overlaps(words)) return section;
+                if (typeWords.Overlaps(words)) return Resolve(section);
             var nameWords = new HashSet<string>(NameWords(item.itemName));
             foreach (var (section, words) in Words)
-                if (nameWords.Overlaps(words)) return section;
+                if (nameWords.Overlaps(words)) return Resolve(section);
             return Other;
         }
 
