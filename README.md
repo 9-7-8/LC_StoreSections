@@ -101,7 +101,7 @@ the mod adds them in a `TextPostProcess` prefix straight after `[buyableItemsLis
 at most one blank line before each mod's lines). Such a line goes where `SetSection` put its name, else OTHER.
 
 Used by: Silver Bars (SILVER BARS), Pegasus (PEGASUS), Company R&D (its gear into the built-in sections; COMPANY R&D and
-ARMOR for the rest).
+ARMOR for the rest), Company Armor (without Company R&D: ARMOR, Web cutters in TOOLS; 0.3.2).
 
 Vehicles (`[buyableVehiclesList]`), ship upgrades and decor are separate lists on the page and aren't changed.
 
