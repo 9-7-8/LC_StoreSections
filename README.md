@@ -196,6 +196,11 @@ if yours are elsewhere. `tools/check_private.py` checks files for private names 
 
 ## Testing
 
+0.5.2: the laptop's light-profile run of 0.5.1 (Company R&D, Pegasus, Trail Lines, No Unfair Traps, Modpack Harmonizer)
+failed `melee_first_heading` and `vanilla_items_once` with no headings and every item x0: the test typed STORE and read
+page 1, which since 0.5.0 is the index, not the items. Not a bug in the game (Trail Lines' test read the same store
+sectioned, TRAIL LINES included). The test now reads every page (STORE, then NEXT) and STORE ALL.
+
 Built and checked in code; not run in the game yet. `dotnet run --project tools/pagetest` checks `PageMaker` outside the
 game on the D35 store (`tools/pagetest/d35-store.txt`, 72 items, 14 sections) and on the same store with a 40-item section:
 no page over 23 rows, no section that fits a page cut across two, a cut section starting a page with `(cont.)` after, the

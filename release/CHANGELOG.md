@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2
+- No change in the game: the store is drawn exactly as in 0.5.1. The game test (Debug builds only) read only page 1 after typing STORE, which since 0.5.0 is the index of the sections, so it found no headings and no items. It now pages through with NEXT to the last page and checks the headings and items there, that page 1's index starts with MELEE, that NEXT reaches the last page, that no section heading appears twice, and that STORE ALL lists every vanilla item once too. Test only.
+
 ## 0.5.1
 - **Ctrl+Right and Ctrl+Left turn the store's pages** while a store page is on the screen. Every page's footer says so ("Page 3/11. CTRL+LEFT/RIGHT: flip. STORE: sections."). Arrow keys alone do what they did, typing isn't touched, and a half-typed word stays after the page turns. NEXT, PREV, STORE 3 and STORE GUNS work as before. Setting: `Terminal / PageKeys`.
 - **A section is never cut across two pages** unless it's too long for a page by itself: a section that doesn't fit on the rest of a page starts the next one. A section that is too long starts a fresh page and carries on with its heading and "(cont.)" (was "(more)"). Lines that wrap are still counted as the rows they take.

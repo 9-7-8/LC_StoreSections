@@ -9,7 +9,8 @@ namespace StoreSectionsMod
     /// <summary>Debug builds only (never in a release): with --ss-test on the command line, once the local player is in the
     /// ship, opens the terminal and types through the game's own path (the input field's text, then Terminal.OnSubmit, so
     /// ParsePlayerSentence and LoadNewNode run as for a person):
-    /// 1. "store": the first section heading on the page is MELEE, and each vanilla store item has exactly one line;
+    /// 1. "store", then "next" to the last page (0.5.2; "store" shows an index page since 0.5.0) and "store all": the first
+    /// section heading is MELEE, and each vanilla store item has exactly one line on the pages and one in STORE ALL;
     /// 2. "buy shovel", then "confirm": the credits drop by the shovel's price and a shovel is in the order;
     /// 3. puts the credits and the order back (host only; a client can't take an order back), then leaves the terminal.
     /// Lines start "SS FACT" / "SS PASS|FAIL"; the last line is "SS RESULT PASSED" or "SS RESULT FAILED: reason".</summary>
@@ -178,18 +179,59 @@ namespace StoreSectionsMod
                 catch (Exception e) { Fact("crd_gear = couldn't list: " + e.Message); }
             }
 
+            static List<string> Lines(string page) => page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+
+            static readonly System.Text.RegularExpressions.Regex Footer = new System.Text.RegularExpressions.Regex(@"^Page (\d+)/(\d+)\.");
+
+            /// <summary>The page count in a store page's footer ("Page 1/5. ..."), 0 when the page has no footer (one page).</summary>
+            static int PageCount(string page)
+            {
+                foreach (var l in Lines(page)) { var m = Footer.Match(l.Trim()); if (m.Success) return int.Parse(m.Groups[2].Value); }
+                return 0;
+            }
+
+            static int PageAt(List<string> lines)
+            {
+                foreach (var l in lines) { var m = Footer.Match(l.Trim()); if (m.Success) return int.Parse(m.Groups[1].Value); }
+                return 0;
+            }
+
+            /// <summary>An item's store line, as the game writes it ("* Shovel  //  Price: $30") or as LineFit shortens a long
+            /// one for the screen ("* Shovel // $30").</summary>
+            static bool IsLineFor(string line, string item) =>
+                line.StartsWith("* " + item + "  //  Price: $") || line.StartsWith("* " + item + " // ") || line == "* " + item;
+
             void Steps(Terminal t)
             {
                 // the first-ever welcome page takes any word to go on
                 for (int i = 0; i < 3 && t.currentNode != null && t.currentNode.acceptAnything; i++) Type(t, "help");
 
-                // 1-2. the store page
-                string page = Type(t, "store");
-                var lines = page.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+                // 1-2. the store page. 0.5.2: since 0.5.0 "store" shows page 1 of the paged store (the header and an index of the
+                // sections, no item lines), so the checks read the store as a player would page through it: "store", then "next"
+                // to the last page. With one page (pages off, or a store that fits the screen) that page is the whole list.
                 var known = Sections.OrderList(Sections.ParseOverrides()).Select(Sections.Heading).ToList();
+                var pages = new List<List<string>>();
+                string first = Type(t, "store");
+                pages.Add(Lines(first));
+                int total = PageCount(first);
+                Fact($"store_pages = {(total > 0 ? total.ToString() : "1 (not paged)")}");
+                for (int i = 2; i <= total && i <= 40; i++) pages.Add(Lines(Type(t, "next")));
+                if (total > 1)
+                {
+                    // page 1's index names MELEE first ("MELEE......2")
+                    var index = pages[0].SkipWhile(l => !l.StartsWith("SECTIONS")).Skip(1).FirstOrDefault() ?? "";
+                    Check(index.StartsWith("MELEE."), "index_melee_first", $"page 1's first index entry: \"{index}\"");
+                    int lastAt = PageAt(pages[pages.Count - 1]);
+                    Check(lastAt == total, "next_reaches_last_page", $"{pages.Count} pages read, the last says page {lastAt}/{total}");
+                }
+                var lines = (total > 1 ? pages.Skip(1) : pages).SelectMany(x => x).ToList();
                 var headings = lines.Select(l => l.Trim()).Where(l => l.EndsWith(":") && known.Contains(l.TrimEnd(':'))).Select(l => l.TrimEnd(':')).ToList();
                 Fact($"store_headings = {string.Join(", ", headings)}");
-                Check(headings.Count > 0 && headings[0] == Sections.Melee, "melee_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store page");
+                Check(headings.Count > 0 && headings[0] == Sections.Melee, "melee_first_heading", headings.Count > 0 ? $"first heading {headings[0]}" : "no section headings on the store pages");
+                Check(headings.Distinct().Count() == headings.Count, "sections_once", "each section heading on one page only (a cut one goes on as \"(cont.)\")");
+                // and STORE ALL: the whole list as one page, the same lines
+                var all = Lines(Type(t, "store all"));
+                Fact($"store_all = {all.Count} lines, {all.Count(l => l.StartsWith("* "))} item lines (pages: {lines.Count(l => l.StartsWith("* "))})");
 
                 ApiChecks(t);
                 ListAll(t);
@@ -205,11 +247,11 @@ namespace StoreSectionsMod
                     var real = inStore.FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
                     if (real == null) { Fact($"not_in_store = {name}"); continue; }
                     vanilla++;
-                    int n = lines.Count(l => l.StartsWith("* " + real + "  //  Price: $"));
-                    if (n != 1) bad.Add($"{real} x{n}");
+                    int n = lines.Count(l => IsLineFor(l, real)), na = all.Count(l => IsLineFor(l, real));
+                    if (n != 1 || na != 1) bad.Add($"{real} x{n} on the pages, x{na} in STORE ALL");
                 }
                 Check(vanilla >= 10 && bad.Count == 0, "vanilla_items_once",
-                    bad.Count > 0 ? "not exactly once: " + string.Join(", ", bad) : $"{vanilla} vanilla items, each listed once ({inStore.Count} in the store)");
+                    bad.Count > 0 ? "not exactly once: " + string.Join(", ", bad) : $"{vanilla} vanilla items, each listed once on the pages and in STORE ALL ({inStore.Count} in the store)");
 
                 // 3. buy a shovel
                 int idx = Array.FindIndex(t.buyableItemsList, x => x != null && string.Equals(x.itemName, "Shovel", StringComparison.OrdinalIgnoreCase));
