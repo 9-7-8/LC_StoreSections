@@ -7,3 +7,5 @@ src/**/obj/
 **/__pycache__/
 release/*.zip
 work/
+tools/**/bin/
+tools/**/obj/

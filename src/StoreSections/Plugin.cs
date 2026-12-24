@@ -15,10 +15,10 @@ namespace StoreSectionsMod
     [BepInDependency(Sections.ReservedSlotsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.5.0";
+        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.5.1";
         internal const string Description = "The terminal store in sections: WEAPONS first, then TOOLS, LIGHTS, UTILITY and FUN, with OTHER last. Buy words, prices and sales work as before.";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled, SmoothScroll, FitLines, StorePages;
+        internal static ConfigEntry<bool> Enabled, SmoothScroll, FitLines, StorePages, PageKeys;
         internal static ConfigEntry<int> WheelLines, PageRows;
         internal static ConfigEntry<string> Order, Overrides;
 
@@ -53,7 +53,11 @@ namespace StoreSectionsMod
                 "Rows of text the screen shows at once, for cutting the store into pages. 0 = worked out from the screen (23 on the game's terminal). " +
                 "Lower it if the bottom of a page is cut off, raise it if pages leave room at the bottom. Takes effect when the store is next opened.",
                 new AcceptableValueRange<int>(0, 80)));
-            LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides", "Terminal/StorePages", "Terminal/PageRows", "Terminal/WheelLines", "Terminal/SmoothScroll", "Terminal/FitLongStoreLines" });
+            // 0.5.1: Ctrl+Left / Ctrl+Right turn the store's pages
+            PageKeys = Config.Bind("Terminal", "PageKeys", true,
+                "On: Ctrl+Right and Ctrl+Left turn the store's pages (NEXT and PREV still work), and each page's footer says so. " +
+                "Arrow keys alone do what they did. Takes effect at once.");
+            LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides", "Terminal/StorePages", "Terminal/PageKeys", "Terminal/PageRows", "Terminal/WheelLines", "Terminal/SmoothScroll", "Terminal/FitLongStoreLines" });
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 #if DEBUG
             SelfTest.Start();

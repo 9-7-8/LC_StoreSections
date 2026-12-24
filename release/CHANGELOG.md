@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- **Ctrl+Right and Ctrl+Left turn the store's pages** while a store page is on the screen. Every page's footer says so ("Page 3/11. CTRL+LEFT/RIGHT: flip. STORE: sections."). Arrow keys alone do what they did, typing isn't touched, and a half-typed word stays after the page turns. NEXT, PREV, STORE 3 and STORE GUNS work as before. Setting: `Terminal / PageKeys`.
+- **A section is never cut across two pages** unless it's too long for a page by itself: a section that doesn't fit on the rest of a page starts the next one. A section that is too long starts a fresh page and carries on with its heading and "(cont.)" (was "(more)"). Lines that wrap are still counted as the rows they take.
+
 ## 0.5.0
 - **The store comes in pages that fit the screen.** A big modded store (72 items in one pack) is about 120 rows; the terminal shows 23, and typing a letter throws the page to the bottom, so the top half could only be read by scrolling back up. Now each page fits without scrolling, sections are kept whole where they fit, and lines are counted as the screen shows them (a long line that wraps counts twice).
 - **New commands:** `store` shows page 1 (the header and the sections with their page numbers); `store 3`, `page 3` (or `3` alone on a store page); `next` and `prev`; `store guns`, `store silver`, `store upgrades`, `store decor` ... go to the page a section starts on (`store weapons` goes to MELEE); `store all` shows the whole list as one page, as before. Buy words, `info`, amounts and sales work from every page, and other mods' store lines are paged with the rest.

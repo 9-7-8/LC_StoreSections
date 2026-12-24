@@ -1,6 +1,7 @@
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace StoreSectionsMod
@@ -14,7 +15,9 @@ namespace StoreSectionsMod
     /// - STORE GUNS, STORE SILVER, STORE UPGRADES ...: the page the section starts on; STORE ALL: the whole list as before.
     /// Only the text drawn on the screen changes (TextPostProcess while Terminal.LoadNewNode draws the store's node, after
     /// every other mod has written its lines): buy words, INFO, orders and other mods' store lines work as before, from any page.
-    /// The commands are read in a ParsePlayerSentence postfix, which turns them into the store's own node.</summary>
+    /// The commands are read in a ParsePlayerSentence postfix, which turns them into the store's own node.
+    /// 0.5.1: Ctrl+Right / Ctrl+Left turn the pages too (the owner: "use ctrl + arrow keys to go through the pages of the
+    /// store"), read from the keyboard in a Terminal.Update postfix while a store page is up; every page's footer names them.</summary>
     [HarmonyPatch]
     internal static class StorePages
     {
@@ -138,6 +141,7 @@ namespace StoreSectionsMod
                         break;
                 }
                 page = Mathf.Clamp(page, 1, book.Count);
+                book.Keys = Plugin.PageKeys == null || Plugin.PageKeys.Value;
                 string text = book.Render(page);
                 if (note != null && PageMaker.Rows(book.Pages[page - 1], width) + 1 <= budget && note.Length <= width)
                     text = text.Substring(0, book.Lead) + note + "\n" + text.Substring(book.Lead);
@@ -148,6 +152,53 @@ namespace StoreSectionsMod
                 if (layout != lastLayout) { lastLayout = layout; Plugin.Log.LogInfo("Store pages: " + layout); }
             }
             catch (System.Exception e) { Plugin.Log.LogError("Couldn't cut the store into pages; it's shown whole: " + e); }
+        }
+
+        /// <summary>0.5.1: Ctrl+Right = the next page, Ctrl+Left = the previous one, while the screen shows a store page (after
+        /// STORE ALL, Ctrl+Right goes to page 1). Nothing is taken from the keys: the game puts the caret back at the end
+        /// every frame (so Ctrl+arrow's word jump does nothing), arrow keys alone and Ctrl with anything else are left alone,
+        /// and Ctrl+Alt (AltGr on some keyboards) is skipped. What the player had typed and not yet sent is put back under
+        /// the new page. Not while another mod's screen has the terminal (Interactive Terminal API, as Lategame Upgrades
+        /// uses, turns the text box off while its screen is up) or the pause menu is open.</summary>
+        [HarmonyPatch(typeof(Terminal), "Update"), HarmonyPostfix]
+        static void Keys(Terminal __instance)
+        {
+            if (!On || Plugin.PageKeys == null || !Plugin.PageKeys.Value) return;
+            try
+            {
+                var t = __instance;
+                if (t == null || !t.terminalInUse || t.screenText == null || !t.screenText.interactable) return;
+                if (shownCount < 2 || shownNode == null || t.currentNode != shownNode) return;
+                var kb = Keyboard.current;
+                if (kb == null || !kb.ctrlKey.isPressed || kb.altKey.isPressed) return;
+                int dir = kb.rightArrowKey.wasPressedThisFrame ? 1 : kb.leftArrowKey.wasPressedThisFrame ? -1 : 0;
+                if (dir == 0) return;
+                var p = GameNetworkManager.Instance?.localPlayerController;
+                if (p != null && p.quickMenuManager != null && p.quickMenuManager.isMenuOpen) return;
+                int page = shownPage + dir;
+                if (page < 1 || page > shownCount) return;   // already on the first or last page
+                Flip(t, page);
+            }
+            catch (System.Exception e) { ask = Ask.None; Plugin.Log.LogWarning("Store pages: couldn't turn the page: " + e.Message); }
+        }
+
+        static void Flip(Terminal t, int page)
+        {
+            string text = t.screenText.text ?? "";
+            int n = Mathf.Clamp(t.textAdded, 0, text.Length);
+            string typed = text.Substring(text.Length - n);
+            ask = Ask.Page;
+            askPage = page;
+            t.LoadNewNode(shownNode);
+            ask = Ask.None;
+            if (typed.Length > 0)
+            {
+                t.modifyingText = false;   // so TextChanged counts the typed letters again
+                t.screenText.text = t.screenText.text + typed;
+            }
+            // the game sent the page to the bottom for the key press; a new page starts at the top, as after Enter
+            if (t.forceScrollbarCoroutine != null) t.StopCoroutine(t.forceScrollbarCoroutine);
+            t.forceScrollbarCoroutine = t.StartCoroutine(t.forceScrollbarUp());
         }
 
         /// <summary>After STORE ALL, NEXT goes to page 1 (shownPage 0) of however many pages the store has.</summary>

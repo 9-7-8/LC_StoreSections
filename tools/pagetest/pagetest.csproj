@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- run from the repo: dotnet run, project tools/pagetest. the store page cutter (PageMaker.cs) checked outside the game -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net6.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><RollForward>Major</RollForward></PropertyGroup>
+  <ItemGroup><Compile Include="../../src/StoreSections/PageMaker.cs" /></ItemGroup>
+</Project>

@@ -113,7 +113,9 @@ of its own.
   `LoadNewNode` draws a node whose `displayText` has `[buyableItemsList]`: `PageMaker.Make` splits the finished text
   into blocks at blank lines (the header, each `HEADING:` section, VEHICLES, SHIP UPGRADES, the decor list as SHIP
   DECOR, any other mod's block), counts each line's rows (wrapped at the last space within the width, as TMP does with
-  word wrap on), and packs whole blocks onto pages; a block taller than a page goes on as `NAME (more):`. Page 1 is the
+  word wrap on), and packs whole blocks onto pages: a page break only ever falls between blocks, so a block that doesn't
+  fit on the rest of a page starts the next one. Only a block taller than an empty page is cut; it starts a fresh page
+  and goes on as `NAME (cont.):` (0.5.1; `(more)` before). Page 1 is the
   header and an index: each section's unique word (SHIP UPGRADES → UPGRADES beside SHIP DECOR → DECOR) and its page.
   When the whole page fits, nothing changes.
 - `ParsePlayerSentence` postfix (priority Low, after LGU's and Interactive Terminal API's): `store N`, `store next|more|
@@ -123,6 +125,18 @@ of its own.
   so buy words (`back...` for a backpack) still buy. Sections are found by whole words, then the start of a word, with
   a few aliases (`weapons` → MELEE, `cruiser` → VEHICLES, `furniture` → DECOR).
 - Drawing another node ends the paging (`next` is a normal word again).
+- 0.5.1, the owner: "use ctrl + arrow keys to go through the pages of the store (and put on the page somewhere these
+  keybinds)". A `Terminal.Update` postfix reads `Keyboard.current` (Input System): Ctrl (either) held, Alt not held (AltGr),
+  and `rightArrowKey` / `leftArrowKey.wasPressedThisFrame`, only while `terminalInUse`, `screenText.interactable` (Interactive
+  Terminal API turns it off while its app is up; it keeps `currentNode` as it was) and `currentNode` is the paged store page,
+  not in the pause menu. It asks for page ± 1 and calls `LoadNewNode` on the store node (the same draw as `next`), then puts
+  back what had been typed and not sent (`textAdded` letters, with `modifyingText` cleared so `TextChanged` counts them) and
+  runs the game's `forceScrollbarUp` in place of the `forceScrollbarDown` the key press started. Nothing is taken from the
+  keys: the game sets the caret to the end every frame, so Ctrl+arrow's word jump does nothing, and plain arrows aren't read.
+  Setting `Terminal/PageKeys`. The footer names the keys in ASCII (`CTRL+LEFT/RIGHT`): the 3270 font isn't known to have
+  arrow glyphs. Key clashes checked in the pack's terminal mods: Interactive Terminal API binds W/S/A/D/E/Q/F/Enter/Escape
+  for its own apps only, Lategame Upgrades Left Alt / Left Shift, InputUtils only what mods register; TerminalApi,
+  TerminalConflictFix and LethalScrollFix read no keys.
 
 Other terminal mods in the D35 pack, checked in their DLLs: none touches `scrollBarVertical`, the terminal's
 `ScrollRect` or `maxVisibleLines`. LethalScrollFix sets every `ScrollRect.scrollSensitivity` to 0.3 (the terminal's own
@@ -182,8 +196,12 @@ if yours are elsewhere. `tools/check_private.py` checks files for private names 
 
 ## Testing
 
-Built and checked in code; not run in the game yet. `PageMaker` was run outside the game on the D35 store (72 items, 14
-sections): 10 to 11 pages, none over 23 rows. 0.5.0 in game: STORE (page 1, nothing scrolls), NEXT through to the last
+Built and checked in code; not run in the game yet. `dotnet run --project tools/pagetest` checks `PageMaker` outside the
+game on the D35 store (`tools/pagetest/d35-store.txt`, 72 items, 14 sections) and on the same store with a 40-item section:
+no page over 23 rows, no section that fits a page cut across two, a cut section starting a page with `(cont.)` after, the
+index right, the footer within 51 characters and naming the keys (0.5.1: 11 and 13 pages, all checks pass). 0.5.1 in game:
+on a store page Ctrl+Right / Ctrl+Left turn the pages (not past the first or last), with a half-typed word kept; plain
+arrows do nothing new; typing and buying still work; Ctrl+arrows do nothing on other pages or in the `lgu` store. 0.5.0 in game: STORE (page 1, nothing scrolls), NEXT through to the last
 page (every page whole, footer visible above the typing line), STORE GUNS / STORE SILVER / STORE DECOR, STORE 3, 3, PREV,
 buy from page 3 (`shovel`, confirm), STORE ALL (one page, wheel works). 0.4.0 in game: open STORE, scroll with the wheel top to bottom (3
 lines a notch, smooth, every line readable), PageUp/PageDown, press Shift (the page stays), type (it goes to the bottom).

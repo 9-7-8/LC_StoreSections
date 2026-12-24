@@ -10,7 +10,7 @@ namespace StoreSectionsMod
     /// plain text out (no Unity here), so it can be checked outside the game.
     /// The page's text is read as blocks split at blank lines: the game's header ("Welcome to the Company store ...
     /// ____"), then each section ("MELEE:" and its lines), the ship upgrades, VEHICLES, the decor list, and any block
-    /// another mod adds. Blocks are never cut unless one alone is taller than a page; then it goes on as "NAME (more):".
+    /// another mod adds. Blocks are never cut unless one alone is taller than a page; then it starts a page and goes on as "NAME (cont.):".
     /// Page 1 is the header and an index of the sections with their page numbers. Lines are counted as the screen shows
     /// them: a line longer than the screen's width is counted once per row it wraps onto (the game wraps at spaces).</summary>
     internal sealed class StoreBook
@@ -19,6 +19,7 @@ namespace StoreSectionsMod
         internal readonly List<List<string>> Pages = new List<List<string>>();
         internal readonly List<Entry> Index = new List<Entry>();
         internal int Width, Budget;
+        internal bool Keys = true;   // 0.5.1: the footer names Ctrl+Left / Ctrl+Right
         internal int Count => Pages.Count;
 
         internal sealed class Entry
@@ -40,14 +41,24 @@ namespace StoreSectionsMod
             return sb.ToString();
         }
 
+        /// <summary>0.5.1: the footer names the page keys (the owner: "put on the page somewhere these keybinds"). Plain
+        /// ASCII: the terminal's font may not have arrow glyphs. The longest version that fits the screen's width.</summary>
         internal string Footer(int page)
         {
             string at = $"Page {page}/{Count}.";
-            string[] tries = page == 1
-                ? new[] { $"{at} NEXT: page 2. STORE ALL: one long list.", $"{at} NEXT: page 2. STORE ALL: one list.", $"{at} NEXT: page 2.", at }
-                : page == Count
-                    ? new[] { $"{at} PREV, or STORE for the sections.", $"{at} PREV, STORE: sections.", $"{at} PREV.", at }
-                    : new[] { $"{at} NEXT, PREV, or STORE for the sections.", $"{at} NEXT, PREV, STORE: sections.", $"{at} NEXT, PREV.", at };
+            string[] tries;
+            if (Keys)
+                tries = page == 1
+                    ? new[] { $"{at} CTRL+RIGHT or NEXT: page 2. STORE ALL: one list.", $"{at} CTRL+RIGHT or NEXT: page 2.", $"{at} CTRL+RIGHT: page 2.", at }
+                    : page == Count
+                        ? new[] { $"{at} CTRL+LEFT or PREV: back. STORE: sections.", $"{at} CTRL+LEFT: back. STORE: sections.", $"{at} CTRL+LEFT: back.", at }
+                        : new[] { $"{at} CTRL+LEFT/RIGHT: flip. STORE: sections.", $"{at} CTRL+LEFT/RIGHT: flip.", $"{at} CTRL+ARROWS.", at };
+            else
+                tries = page == 1
+                    ? new[] { $"{at} NEXT: page 2. STORE ALL: one long list.", $"{at} NEXT: page 2. STORE ALL: one list.", $"{at} NEXT: page 2.", at }
+                    : page == Count
+                        ? new[] { $"{at} PREV, or STORE for the sections.", $"{at} PREV, STORE: sections.", $"{at} PREV.", at }
+                        : new[] { $"{at} NEXT, PREV, or STORE for the sections.", $"{at} NEXT, PREV, STORE: sections.", $"{at} NEXT, PREV.", at };
             return tries.FirstOrDefault(s => s.Length <= Width) ?? at;
         }
 
@@ -181,10 +192,13 @@ namespace StoreSectionsMod
                 var block = blocks[b];
                 string title = titled[b];
                 bool firstPiece = true;
+                // 0.5.1: a page break falls only between blocks. A block that fits on a page but not on the rest of this one
+                // starts the next page; a block taller than a whole page starts on a fresh page too, and only it is cut.
+                bool tall = Rows(block, width) > budget;
                 foreach (var piece in Pieces(block, title, width, budget))
                 {
                     int h = Rows(piece, width);
-                    if (used > 0 && used + 1 + h > budget) { pages.Add(page); page = new List<string>(); used = 0; }
+                    if (used > 0 && (used + 1 + h > budget || (tall && firstPiece))) { pages.Add(page); page = new List<string>(); used = 0; }
                     if (used > 0) { page.Add(""); used++; }
                     page.AddRange(piece);
                     used += h;
@@ -232,7 +246,7 @@ namespace StoreSectionsMod
         }
 
         /// <summary>A block in pieces of at most <paramref name="budget"/> rows; each piece after the first starts with
-        /// "NAME (more):".</summary>
+        /// "NAME (cont.):" (0.5.1; was "(more)").</summary>
         static IEnumerable<List<string>> Pieces(List<string> block, string title, int width, int budget)
         {
             if (Rows(block, width) <= budget) { yield return block; yield break; }
@@ -247,7 +261,7 @@ namespace StoreSectionsMod
                 {
                     yield return piece;
                     piece = new List<string>();
-                    if (title != null) piece.Add(title + " (more):");
+                    if (title != null) piece.Add(title + " (cont.):");
                     used = Rows(piece, width);
                     bodyStart = piece.Count;
                 }
