@@ -75,10 +75,9 @@ items. Last line `SSE RESULT PASSED|FAILED: ...`.
 
 The game's terminal (`Canvas/MainContainer/Scroll View`: a `ScrollRect`, Clamped, no inertia, `scrollSensitivity` 0.3,
 holding `InputField (TMP)` with a ContentSizeFitter; read from the ship scene) scrolls through the UI. The pointer is over
-the text (`raycastTarget` on), so the wheel event bubbles to the `TMP_InputField` first; for a multi-line field that has
-its own `OnScroll`: `pos += (1 / lineCount) * delta * 1`, a share of the whole page per notch (further the longer the page),
-computed inside a text area exactly as tall as the text (height − 13, the field is the text's height + 13), and the
-`ScrollRect` behind it may not get the event. `Terminal.Update` also sets `scrollBarVertical.value = 0` (the bottom)
+the text (`raycastTarget` on), so the wheel event reaches the `TMP_InputField` first. (0.5.0 correction: the field's
+`m_LineType` is 0, SingleLine, so its `OnScroll` hands the event to the `ScrollRect`; the multi-line branch,
+`pos += (1 / lineCount) * delta`, is never used. Word wrap is switched on by `Terminal.BeginUsingTerminal`.) `Terminal.Update` also sets `scrollBarVertical.value = 0` (the bottom)
 for five frames on any key press. No mod in the pack touches `scrollBarVertical` or the terminal's ScrollRect;
 LethalScrollFix sets every `ScrollRect.scrollSensitivity` to 0.3 (the terminal's own value), so it changes nothing here.
 
@@ -97,6 +96,39 @@ The screen's text is IBM 3270 (advance 48.6 at 90 pt) at 15.6 in a 433.9-unit bo
 `* ...//  Price: $` line longer than that (width from the font and box at run time, 50 if unknown): separators to " // "
 and "   (" to " (", then "Price: $" to "$", then the price on an indented line. A direct `TextPostProcess` call (other
 mods' tests, Company R&D, No Locked Doors) gets the exact lines.
+
+### Store pages (`StorePages.cs`, `PageMaker.cs`, 0.5.0)
+
+The owner on 0.4.0: "scrolling on the store still sucks". With 72 items the page is about 120 rows; the screen shows 24,
+and every typed letter throws the page to the bottom, so smoother scrolling couldn't fix reading the top while typing.
+
+The screen, read from the ship scene and the font asset: scroll view 473.8 × 416.8 (AutoHideAndExpandViewport, so the
+viewport is the same), text area inset 7 at the top; IBM 3270 SDF, line height 98.1 at 90 pt, so 17.0 at 15.6, and
+advance 48.6, so 8.42 (51 characters in 433.9). (416.8 − 7) / 17.0 = 24.1 rows; the mod uses 23, one spare, from the
+live `TMP_Text`, font face and `ScrollRect` (`StorePages.Rows`), or `Terminal/PageRows` when set. A page is the game's
+3 blank lines (under the credits), its own lines, a blank line, the footer, a blank line and the typing line: 16 rows
+of its own.
+
+- `TextPostProcess` postfix, priority Last − 2 (after `LineFit`, so lines are counted as shown), only while
+  `LoadNewNode` draws a node whose `displayText` has `[buyableItemsList]`: `PageMaker.Make` splits the finished text
+  into blocks at blank lines (the header, each `HEADING:` section, VEHICLES, SHIP UPGRADES, the decor list as SHIP
+  DECOR, any other mod's block), counts each line's rows (wrapped at the last space within the width, as TMP does with
+  word wrap on), and packs whole blocks onto pages; a block taller than a page goes on as `NAME (more):`. Page 1 is the
+  header and an index: each section's unique word (SHIP UPGRADES → UPGRADES beside SHIP DECOR → DECOR) and its page.
+  When the whole page fits, nothing changes.
+- `ParsePlayerSentence` postfix (priority Low, after LGU's and Interactive Terminal API's): `store N`, `store next|more|
+  prev|back`, `store all|index`, `store <section words>`, and on a paged store page also `next`, `prev`, `previous`,
+  `page N` and a bare `N`, become the store's own node (the `store` keyword's `specialKeywordResult`), with the page
+  asked for kept for the draw. Plain `store` is left to the game (page 1). A bare word on a store page is never taken,
+  so buy words (`back...` for a backpack) still buy. Sections are found by whole words, then the start of a word, with
+  a few aliases (`weapons` → MELEE, `cruiser` → VEHICLES, `furniture` → DECOR).
+- Drawing another node ends the paging (`next` is a normal word again).
+
+Other terminal mods in the D35 pack, checked in their DLLs: none touches `scrollBarVertical`, the terminal's
+`ScrollRect` or `maxVisibleLines`. LethalScrollFix sets every `ScrollRect.scrollSensitivity` to 0.3 (the terminal's own
+value). Interactive Terminal API and Lategame Upgrades transpile `Terminal.Update` (the key-press block is skipped while
+an interactive app is open; the credits format). TerminalApi, TerminalConflictFix, DawnLib and LethalLevelLoader work on
+parsing and the moons page. FontUpdate only adds fallback fonts to the 3270 font (same size and spacing).
 
 ## Public API (for other mods)
 
@@ -150,5 +182,8 @@ if yours are elsewhere. `tools/check_private.py` checks files for private names 
 
 ## Testing
 
-Built and checked in code; not run in the game yet. 0.4.0 in game: open STORE, scroll with the wheel top to bottom (3
+Built and checked in code; not run in the game yet. `PageMaker` was run outside the game on the D35 store (72 items, 14
+sections): 10 to 11 pages, none over 23 rows. 0.5.0 in game: STORE (page 1, nothing scrolls), NEXT through to the last
+page (every page whole, footer visible above the typing line), STORE GUNS / STORE SILVER / STORE DECOR, STORE 3, 3, PREV,
+buy from page 3 (`shovel`, confirm), STORE ALL (one page, wheel works). 0.4.0 in game: open STORE, scroll with the wheel top to bottom (3
 lines a notch, smooth, every line readable), PageUp/PageDown, press Shift (the page stays), type (it goes to the bottom).

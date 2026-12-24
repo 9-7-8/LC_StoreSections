@@ -15,11 +15,11 @@ namespace StoreSectionsMod
     [BepInDependency(Sections.ReservedSlotsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.4.0";
+        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.5.0";
         internal const string Description = "The terminal store in sections: WEAPONS first, then TOOLS, LIGHTS, UTILITY and FUN, with OTHER last. Buy words, prices and sales work as before.";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled, SmoothScroll, FitLines;
-        internal static ConfigEntry<int> WheelLines;
+        internal static ConfigEntry<bool> Enabled, SmoothScroll, FitLines, StorePages;
+        internal static ConfigEntry<int> WheelLines, PageRows;
         internal static ConfigEntry<string> Order, Overrides;
 
         void Awake()
@@ -44,7 +44,16 @@ namespace StoreSectionsMod
             FitLines = Config.Bind("Terminal", "FitLongStoreLines", true,
                 "On: a store line too long for the screen is shortened (\" // \" for \"  //  \", then \"$\" for \"Price: $\", then the price on an indented line), " +
                 "so its end doesn't wrap to the start of the next line. Only the screen changes. Takes effect when the page is next opened.");
-            LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides", "Terminal/WheelLines", "Terminal/SmoothScroll", "Terminal/FitLongStoreLines" });
+            // 0.5.0: the store in pages that fit the screen
+            StorePages = Config.Bind("Terminal", "StorePages", true,
+                "On: the store is cut into pages that each fit the screen, so nothing needs scrolling. STORE shows page 1 (the sections and their pages); " +
+                "STORE 2, NEXT and PREV turn the pages; STORE GUNS (or any section's name) goes to that section; STORE ALL shows the whole list as one page. " +
+                "Buy words work on every page. Off: one long page, as before. Takes effect when the store is next opened.");
+            PageRows = Config.Bind("Terminal", "PageRows", 0, new ConfigDescription(
+                "Rows of text the screen shows at once, for cutting the store into pages. 0 = worked out from the screen (23 on the game's terminal). " +
+                "Lower it if the bottom of a page is cut off, raise it if pages leave room at the bottom. Takes effect when the store is next opened.",
+                new AcceptableValueRange<int>(0, 80)));
+            LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides", "Terminal/StorePages", "Terminal/PageRows", "Terminal/WheelLines", "Terminal/SmoothScroll", "Terminal/FitLongStoreLines" });
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 #if DEBUG
             SelfTest.Start();

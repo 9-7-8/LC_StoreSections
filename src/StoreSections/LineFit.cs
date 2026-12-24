@@ -16,6 +16,8 @@ namespace StoreSectionsMod
     internal static class LineFit
     {
         static int drawing;
+        /// <summary>0.5.0: above 0 while Terminal.LoadNewNode draws a page (StorePages cuts only what's drawn).</summary>
+        internal static int Drawing => drawing;
         static readonly Regex Tag = new Regex("<[^>]*>"), Sep = new Regex(@"\s+//\s+");
         const string Marker = "//  Price: $";
 
@@ -61,7 +63,7 @@ namespace StoreSectionsMod
         }
 
         /// <summary>Characters per line on the terminal's screen, from its font and box (51 with the game's); 50 if unknown.</summary>
-        static int Width(Terminal t)
+        internal static int Width(Terminal t)
         {
             var tmp = t != null && t.screenText != null ? t.screenText.textComponent : null;
             if (tmp == null || tmp.font == null) return 50;

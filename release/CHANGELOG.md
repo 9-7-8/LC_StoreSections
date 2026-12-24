@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+- **The store comes in pages that fit the screen.** A big modded store (72 items in one pack) is about 120 rows; the terminal shows 23, and typing a letter throws the page to the bottom, so the top half could only be read by scrolling back up. Now each page fits without scrolling, sections are kept whole where they fit, and lines are counted as the screen shows them (a long line that wraps counts twice).
+- **New commands:** `store` shows page 1 (the header and the sections with their page numbers); `store 3`, `page 3` (or `3` alone on a store page); `next` and `prev`; `store guns`, `store silver`, `store upgrades`, `store decor` ... go to the page a section starts on (`store weapons` goes to MELEE); `store all` shows the whole list as one page, as before. Buy words, `info`, amounts and sales work from every page, and other mods' store lines are paged with the rest.
+- Settings: `Terminal / StorePages` (off = one long page) and `Terminal / PageRows` (0 = worked out from the screen; lower it if a page's bottom is ever cut off).
+- The wheel scrolling of 0.4.0 stays for every other long page (and `store all`).
+- Fixed: the settings table in the README.
+
 ## 0.4.0
 - **Smooth terminal scrolling.** The mouse wheel moves the terminal 3 lines per notch on every page, long or short, and the page glides there instead of jumping. Before, the wheel went to the screen's text box, which moves a share of the whole page per notch, so the longer the store got, the further each notch threw it. PageUp and PageDown move a screen. Settings: `Terminal / WheelLines` (0 = the game's own scrolling) and `Terminal / SmoothScroll`.
 - **Keys that type nothing don't throw the page to the bottom.** The game jumps to the bottom on any key press (to show the line being typed); Shift, Ctrl, Alt, the F-keys and PageUp/PageDown no longer do. Typing still does.
