@@ -37,4 +37,10 @@ TOOLS:
 | `Sections / Order` | `WEAPONS, TOOLS, LIGHTS, UTILITY, FUN, OTHER` | The sections, top to bottom. OTHER is always last. At once. |
 | `Sections / Overrides` | empty | Put an item where you want it: `Zap gun = TOOLS, Boombox = UTILITY`. A new section name makes a new section. At once. |
 
+| `Terminal / WheelLines` | 3 | Lines per notch of the mouse wheel, on every terminal page. 0 = the game's own scrolling. At once. |
+| `Terminal / SmoothScroll` | on | The page glides to its new place. Off = it moves at once. At once. |
+| `Terminal / FitLongStoreLines` | on | A store line too long for the screen is shortened so it doesn't wrap. Only the screen changes. |
+
+PageUp and PageDown move a screen; Shift, Ctrl, Alt and the F-keys no longer throw the page to the bottom.
+
 All settings show in [LethalConfig](https://thunderstore.io/c/lethal-company/p/AinaVT/LethalConfig/) if you have it.

@@ -15,10 +15,11 @@ namespace StoreSectionsMod
     [BepInDependency(Sections.ReservedSlotsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.3.0";
+        public const string Guid = "nine78.storesections", Name = "Store Sections", Version = "0.4.0";
         internal const string Description = "The terminal store in sections: WEAPONS first, then TOOLS, LIGHTS, UTILITY and FUN, with OTHER last. Buy words, prices and sales work as before.";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<bool> Enabled, SmoothScroll, FitLines;
+        internal static ConfigEntry<int> WheelLines;
         internal static ConfigEntry<string> Order, Overrides;
 
         void Awake()
@@ -33,7 +34,17 @@ namespace StoreSectionsMod
             Overrides = Config.Bind("Sections", "Overrides", "",
                 "Put items in a section of your choice: \"Item name = SECTION\", separated by commas or semicolons, for example \"Zap gun = TOOLS, Boombox = UTILITY, Rubber chicken = WEAPONS\". " +
                 "The item name is the one in the store (case doesn't matter); the section can be one of the usual ones or a new one. These win over the mod's own sorting. Takes effect at once.");
-            LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides" });
+            // 0.4.0: the terminal's wheel and the store's long lines
+            WheelLines = Config.Bind("Terminal", "WheelLines", 3, new ConfigDescription(
+                "Lines the terminal moves per notch of the mouse wheel, on every page, however long (PageUp and PageDown move a screen). " +
+                "A key that types nothing (Shift, Ctrl, Alt, F-keys) no longer throws the page to the bottom. 0 = the game's own scrolling. Takes effect at once.",
+                new AcceptableValueRange<int>(0, 12)));
+            SmoothScroll = Config.Bind("Terminal", "SmoothScroll", true,
+                "On: the page glides to its new place over a few frames. Off: it moves there at once. Takes effect at once.");
+            FitLines = Config.Bind("Terminal", "FitLongStoreLines", true,
+                "On: a store line too long for the screen is shortened (\" // \" for \"  //  \", then \"$\" for \"Price: $\", then the price on an indented line), " +
+                "so its end doesn't wrap to the start of the next line. Only the screen changes. Takes effect when the page is next opened.");
+            LethalConfigSupport.TryRegister(Config, Description, Logger, new[] { "General/Enabled", "Sections/Order", "Sections/Overrides", "Terminal/WheelLines", "Terminal/SmoothScroll", "Terminal/FitLongStoreLines" });
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
 #if DEBUG
             SelfTest.Start();

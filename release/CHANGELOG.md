@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+- **Smooth terminal scrolling.** The mouse wheel moves the terminal 3 lines per notch on every page, long or short, and the page glides there instead of jumping. Before, the wheel went to the screen's text box, which moves a share of the whole page per notch, so the longer the store got, the further each notch threw it. PageUp and PageDown move a screen. Settings: `Terminal / WheelLines` (0 = the game's own scrolling) and `Terminal / SmoothScroll`.
+- **Keys that type nothing don't throw the page to the bottom.** The game jumps to the bottom on any key press (to show the line being typed); Shift, Ctrl, Alt, the F-keys and PageUp/PageDown no longer do. Typing still does.
+- **Long store lines fit the screen.** The screen holds about 51 characters a line; a longer item line (a long name, or one on sale) wrapped, and its end sat at the start of the next line. Now such a line is shortened until it fits ("Price: $" becomes "$" if needed, or the price goes on an indented line below). Lines that fit are unchanged, and other mods still see the game's exact lines. Setting: `Terminal / FitLongStoreLines`.
+
 ## 0.3.0
 - **WEAPONS is now three sections**, in the same place: MELEE (shovels, knives, the Jailbird, hammers, crowbars, axes ...), GUNS (shotguns and shells, the zap gun, rifles, rays ...) and EXPLOSIVES & TRAPS (grenades, mines, the stun grenade, scare horns, stasis mines ...). An end-game store had 30 weapons in one list. Mods and settings that name WEAPONS still work: those items are sorted into the three by their names (MELEE if nothing else fits). An Order setting that lists WEAPONS shows the three in its place.
 - **The Cruiser gets a VEHICLES heading** after the item sections. Before, it could look like part of another mod's block (such as LCGoldScrapMod's gold store).

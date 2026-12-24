@@ -71,6 +71,33 @@ something (Api.SetLevel, put back afterwards; the game isn't saved), opens STORE
 items. Last line `SSE RESULT PASSED|FAILED: ...`.
 7. OTHER.
 
+### The terminal's wheel (`TerminalScroll.cs`, 0.4.0)
+
+The game's terminal (`Canvas/MainContainer/Scroll View`: a `ScrollRect`, Clamped, no inertia, `scrollSensitivity` 0.3,
+holding `InputField (TMP)` with a ContentSizeFitter; read from the ship scene) scrolls through the UI. The pointer is over
+the text (`raycastTarget` on), so the wheel event bubbles to the `TMP_InputField` first; for a multi-line field that has
+its own `OnScroll`: `pos += (1 / lineCount) * delta * 1`, a share of the whole page per notch (further the longer the page),
+computed inside a text area exactly as tall as the text (height − 13, the field is the text's height + 13), and the
+`ScrollRect` behind it may not get the event. `Terminal.Update` also sets `scrollBarVertical.value = 0` (the bottom)
+for five frames on any key press. No mod in the pack touches `scrollBarVertical` or the terminal's ScrollRect;
+LethalScrollFix sets every `ScrollRect.scrollSensitivity` to 0.3 (the terminal's own value), so it changes nothing here.
+
+While the terminal is in use (and `Terminal/WheelLines` > 0), a `Terminal.Update` postfix reads `Mouse.current.scroll`
+(a notch is 120 or 1; both are taken as one), moves the page `WheelLines` lines per notch (line height = the text's
+preferred height / line count) through `ScrollRect.verticalNormalizedPosition`, eased (`1 - exp(-18 dt)`), and PageUp /
+PageDown a screen; prefixes skip `TMP_InputField.OnScroll` and `ScrollRect.OnScroll` for the terminal's own. An ease
+stops as soon as anything else moves the page (the game's jump to the top on a new page or the bottom when typing, the
+scrollbar). When the only keys pressed this frame type nothing (modifiers, F-keys, PageUp/Down, Insert, locks), the
+game's jump to the bottom is undone (its `forceScrollbarCoroutine` stopped, the scrollbar value put back).
+
+### Lines that fit (`LineFit.cs`, 0.4.0)
+
+The screen's text is IBM 3270 (advance 48.6 at 90 pt) at 15.6 in a 433.9-unit box: 51 characters a line. A
+`TextPostProcess` postfix (priority Last − 1), only while `Terminal.LoadNewNode` is drawing a page, shortens each
+`* ...//  Price: $` line longer than that (width from the font and box at run time, 50 if unknown): separators to " // "
+and "   (" to " (", then "Price: $" to "$", then the price on an indented line. A direct `TextPostProcess` call (other
+mods' tests, Company R&D, No Locked Doors) gets the exact lines.
+
 ## Public API (for other mods)
 
 `StoreSectionsMod.Api` (`Api.cs`). Use it as a soft dependency (`[BepInDependency("nine78.storesections", SoftDependency)]`)
@@ -123,4 +150,5 @@ if yours are elsewhere. `tools/check_private.py` checks files for private names 
 
 ## Testing
 
-Built and checked in code; not run in the game yet.
+Built and checked in code; not run in the game yet. 0.4.0 in game: open STORE, scroll with the wheel top to bottom (3
+lines a notch, smooth, every line readable), PageUp/PageDown, press Shift (the page stays), type (it goes to the bottom).
