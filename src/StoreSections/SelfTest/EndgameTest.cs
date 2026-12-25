@@ -86,8 +86,8 @@ namespace StoreSectionsMod
             /// own items) is set to level 1 if it wasn't researched; the old levels are kept to put back.</summary>
             void UnlockCrd()
             {
-                var api = AccessTools.TypeByName("CompanyRnD.Api");
-                var catalog = AccessTools.TypeByName("CompanyRnD.Catalog");
+                var api = System.Type.GetType("CompanyRnD.Api, CompanyRnD");
+                var catalog = System.Type.GetType("CompanyRnD.Catalog, CompanyRnD");
                 if (api == null || catalog == null) { Fact("crd = Company R&D isn't loaded"); return; }
                 var set = AccessTools.Method(api, "SetLevel", new[] { typeof(string), typeof(int) });
                 var get = AccessTools.Method(api, "GetLevel", new[] { typeof(string) });
@@ -110,7 +110,7 @@ namespace StoreSectionsMod
             void RestoreCrd()
             {
                 if (restore.Count == 0) return;
-                var set = AccessTools.Method(AccessTools.TypeByName("CompanyRnD.Api"), "SetLevel", new[] { typeof(string), typeof(int) });
+                var set = AccessTools.Method(System.Type.GetType("CompanyRnD.Api, CompanyRnD"), "SetLevel", new[] { typeof(string), typeof(int) });
                 foreach (var (id, level) in restore) set.Invoke(null, new object[] { id, level });
                 Fact($"crd_restored = {restore.Count} projects locked again");
             }

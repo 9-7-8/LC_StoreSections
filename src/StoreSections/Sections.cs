@@ -41,20 +41,64 @@ namespace StoreSectionsMod
             var words = new HashSet<string>(NameWords(name));
             if (words.Overlaps(ExplosiveWords)) return Explosives;
             if (words.Overlaps(GunWords)) return Guns;
-            var parts = item?.spawnPrefab != null ? item.spawnPrefab.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).ToArray() : new MonoBehaviour[0];
-            if (parts.Any(c => c is StunGrenadeItem)) return Explosives;
-            if (parts.Any(c => c is ShotgunItem || c is GunAmmo || c is PatcherTool)) return Guns;
-            var typeWords = new HashSet<string>();
-            foreach (var c in parts)
+            var parts = PartsOf(item);
+            if (parts.StunGrenade) return Explosives;
+            if (parts.Gun) return Guns;
+            if (parts.TypeWords.Overlaps(ExplosiveWords)) return Explosives;
+            if (parts.TypeWords.Overlaps(GunWords)) return Guns;
+            return Melee;
+        }
+
+        /// <summary>What an item's prefab says about it, read once per item and lobby (0.5.3). Before, each time the store page
+        /// was drawn every part of every store item's prefab was listed (twice for a weapon) and its class names split into
+        /// words again. Read again if the item gets another prefab.</summary>
+        sealed class Parts
+        {
+            public int Prefab;              // the prefab's instance id (0: none)
+            public bool Weapon;             // has one of WeaponParts
+            public bool StunGrenade, Gun;   // StunGrenadeItem; ShotgunItem, GunAmmo or PatcherTool
+            public string Other;            // the section of the first of OtherParts it has, or null
+            /// <summary>Modded parts: the words in their class names, and their base classes' up to the game's GrabbableObject.</summary>
+            public readonly HashSet<string> TypeWords = new HashSet<string>();
+        }
+
+        static readonly Parts NoParts = new Parts();
+        static readonly Dictionary<int, Parts> partsOf = new Dictionary<int, Parts>();   // by the item's instance id
+        static int partsFor;
+
+        /// <summary>A new terminal is a new lobby: what was read from the prefabs is read again (a mod may have changed them).</summary>
+        internal static void NewTerminal(Terminal t)
+        {
+            int id = t != null ? t.GetInstanceID() : 0;
+            if (id == partsFor) return;
+            partsFor = id;
+            partsOf.Clear();
+        }
+
+        static Parts PartsOf(Item item)
+        {
+            if (item == null) return NoParts;
+            int prefab = item.spawnPrefab != null ? item.spawnPrefab.GetInstanceID() : 0;
+            if (partsOf.TryGetValue(item.GetInstanceID(), out var p) && p.Prefab == prefab) return p;
+            partsOf[item.GetInstanceID()] = p = new Parts { Prefab = prefab };
+            if (prefab == 0) return p;
+            int other = OtherParts.Length;
+            foreach (var c in item.spawnPrefab.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (c == null) continue;
+                foreach (var w in WeaponParts) if (w.IsInstanceOfType(c)) p.Weapon = true;
+                if (c is StunGrenadeItem) p.StunGrenade = true;
+                if (c is ShotgunItem || c is GunAmmo || c is PatcherTool) p.Gun = true;
+                for (int i = 0; i < other; i++) if (OtherParts[i].part.IsInstanceOfType(c)) other = i;
                 for (var t = c.GetType(); t != null && t != typeof(GrabbableObject) && t != typeof(MonoBehaviour); t = t.BaseType)
                 {
                     var ns = t.Namespace ?? "";
                     if (ns.StartsWith("Unity") || ns.StartsWith("TMPro")) break;
-                    foreach (var w in TypeWords(t.Name)) typeWords.Add(w);
+                    foreach (var w in TypeWords(t.Name)) p.TypeWords.Add(w);
                 }
-            if (typeWords.Overlaps(ExplosiveWords)) return Explosives;
-            if (typeWords.Overlaps(GunWords)) return Guns;
-            return Melee;
+            }
+            if (other < OtherParts.Length) p.Other = OtherParts[other].section;
+            return p;
         }
 
         static string Split(string section, string name, Item item = null) => section == Weapons ? WeaponKind(name, item) : section;
@@ -213,23 +257,12 @@ namespace StoreSectionsMod
             if (Api.Chosen.TryGetValue(name, out var asked)) return asked;   // another mod's choice (0.1.1)
             if (Known.TryGetValue(name, out var known)) return known;         // known by name (0.2.1)
 
-            var parts = item.spawnPrefab != null ? item.spawnPrefab.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null).ToArray() : new MonoBehaviour[0];
-            if (item.isDefensiveWeapon || parts.Any(c => WeaponParts.Any(w => w.IsInstanceOfType(c)))) return Weapons;
+            var parts = PartsOf(item);
+            if (item.isDefensiveWeapon || parts.Weapon) return Weapons;
             if (reserved.TryGetValue(name, out var slot)) return slot;
-            foreach (var (part, section) in OtherParts)
-                if (parts.Any(c => part.IsInstanceOfType(c))) return section;
-
-            // modded parts: the words in their class names, and their base classes' up to the game's GrabbableObject
-            var typeWords = new HashSet<string>();
-            foreach (var c in parts)
-                for (var t = c.GetType(); t != null && t != typeof(GrabbableObject) && t != typeof(MonoBehaviour); t = t.BaseType)
-                {
-                    var ns = t.Namespace ?? "";
-                    if (ns.StartsWith("Unity") || ns.StartsWith("TMPro")) break;
-                    foreach (var w in TypeWords(t.Name)) typeWords.Add(w);
-                }
+            if (parts.Other != null) return parts.Other;
             foreach (var (section, words) in Words)
-                if (typeWords.Overlaps(words)) return Resolve(section);
+                if (parts.TypeWords.Overlaps(words)) return Resolve(section);
             var nameWords = new HashSet<string>(NameWords(item.itemName));
             foreach (var (section, words) in Words)
                 if (nameWords.Overlaps(words)) return Resolve(section);

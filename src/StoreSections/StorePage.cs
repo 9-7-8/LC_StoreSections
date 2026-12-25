@@ -113,6 +113,7 @@ namespace StoreSectionsMod
             if (lines.Count == 0 || !lines.All(l => l.StartsWith("* "))) return list;   // "[No items in stock!]", or not the game's list
 
             var items = t.buyableItemsList ?? new Item[0];
+            Sections.NewTerminal(t);
             var overrides = Sections.ParseOverrides();
             var reserved = Sections.ReservedSlots();
             var order = Sections.OrderList(overrides);

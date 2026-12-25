@@ -166,7 +166,7 @@ namespace StoreSectionsMod
                 Fact($"off_sale = {off.Count}{(off.Count > 0 ? ": " + string.Join(", ", off) : "")}");
                 try
                 {
-                    var crd = HarmonyLib.AccessTools.Method(HarmonyLib.AccessTools.TypeByName("CompanyRnD.Api"), "GetCarriedGear", new[] { typeof(bool) });
+                    var crd = HarmonyLib.AccessTools.Method(System.Type.GetType("CompanyRnD.Api, CompanyRnD"), "GetCarriedGear", new[] { typeof(bool) });
                     if (crd == null) { Fact("crd_gear = Company R&D isn't loaded"); return; }
                     var names = crd.Invoke(null, new object[] { true }) as string[] ?? new string[0];
                     int k = 0;

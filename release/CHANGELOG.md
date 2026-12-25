@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+- Opening and paging through the store is lighter in big packs: what each item's model says about it (weapon, light, tool ...) is read once per lobby instead of every time the page is drawn. The sections come out the same.
+- For mod makers: the example for using the API no longer finds it with `AccessTools.TypeByName`, which made every mod that copied it start about 0.4 s slower in a big pack. The README shows the fast way.
+
 ## 0.5.2
 - No change in the game: the store is drawn exactly as in 0.5.1. The game test (Debug builds only) read only page 1 after typing STORE, which since 0.5.0 is the index of the sections, so it found no headings and no items. It now pages through with NEXT to the last page and checks the headings and items there, that page 1's index starts with MELEE, that NEXT reaches the last page, that no section heading appears twice, and that STORE ALL lists every vanilla item once too. Test only.
 

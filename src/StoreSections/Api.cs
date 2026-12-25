@@ -6,10 +6,18 @@ namespace StoreSectionsMod
     /// <summary>For other mods (0.2.0): add your own store sections, and put your items in yours or in the built-in ones.
     /// Use it as a soft dependency, by reflection, so your mod works without Store Sections:
     /// <code>
-    /// var api = AccessTools.TypeByName("StoreSectionsMod.Api");
-    /// AccessTools.Method(api, "AddSection", new[] { typeof(string), typeof(string), typeof(int) })?.Invoke(null, new object[] { "PEGASUS", "PEGASUS", 600 });
-    /// AccessTools.Method(api, "SetSection")?.Invoke(null, new object[] { "Saddlebag", "PEGASUS" });
+    /// // on your plugin class, so Store Sections loads first when it's installed:
+    /// // [BepInDependency("nine78.storesections", BepInDependency.DependencyFlags.SoftDependency)]
+    /// if (Chainloader.PluginInfos.TryGetValue("nine78.storesections", out var sections) &amp;&amp; sections.Instance != null)
+    /// {
+    ///     var api = sections.Instance.GetType().Assembly.GetType("StoreSectionsMod.Api");
+    ///     AccessTools.Method(api, "AddSection", new[] { typeof(string), typeof(string), typeof(int) })?.Invoke(null, new object[] { "PEGASUS", "PEGASUS", 600 });
+    ///     AccessTools.Method(api, "SetSection")?.Invoke(null, new object[] { "Saddlebag", "PEGASUS" });
+    /// }
     /// </code>
+    /// Don't find the class with AccessTools.TypeByName("StoreSectionsMod.Api") (what this example said up to 0.5.2): it lists
+    /// every type of every loaded mod on each call, about 0.4 s at start-up in a pack of 380 mods. Later, outside Awake,
+    /// Type.GetType("StoreSectionsMod.Api, StoreSections") is a one-line way to the same class.
     /// Call them whenever you like (Awake is fine). The player's Sections/Overrides setting always wins over both. A section
     /// with no items in the store isn't shown. Names and parameters here won't change.</summary>
     public static class Api

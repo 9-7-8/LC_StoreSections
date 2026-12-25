@@ -71,6 +71,10 @@ something (Api.SetLevel, put back afterwards; the game isn't saved), opens STORE
 items. Last line `SSE RESULT PASSED|FAILED: ...`.
 7. OTHER.
 
+What the prefab says (steps 2, 4 and 5, and the MELEE / GUNS / EXPLOSIVES split) is read once per item and kept
+(`Sections.PartsOf`, 0.5.3) until the item gets another prefab or a new lobby's terminal draws the store; the settings,
+other mods' choices, ReservedItemSlotCore's slots and the item's name are read on every draw, as before.
+
 ### The terminal's wheel (`TerminalScroll.cs`, 0.4.0)
 
 The game's terminal (`Canvas/MainContainer/Scroll View`: a `ScrollRect`, Clamped, no inertia, `scrollSensitivity` 0.3,
@@ -160,10 +164,20 @@ and call it by reflection, so your mod works without Store Sections. Names and p
 | `string HeadingOf(string section)` | 0.2.0 | The heading shown for a section. |
 
 ```csharp
-var api = AccessTools.TypeByName("StoreSectionsMod.Api");
-AccessTools.Method(api, "AddSection", new[] { typeof(string), typeof(string), typeof(int) })?.Invoke(null, new object[] { "PEGASUS", "PEGASUS", 600 });
-AccessTools.Method(api, "SetSection")?.Invoke(null, new object[] { "Saddlebag", "PEGASUS" });
+// on your plugin class, so Store Sections loads first when it's installed:
+// [BepInDependency("nine78.storesections", BepInDependency.DependencyFlags.SoftDependency)]
+if (Chainloader.PluginInfos.TryGetValue("nine78.storesections", out var sections) && sections.Instance != null)
+{
+    var api = sections.Instance.GetType().Assembly.GetType("StoreSectionsMod.Api");
+    AccessTools.Method(api, "AddSection", new[] { typeof(string), typeof(string), typeof(int) })?.Invoke(null, new object[] { "PEGASUS", "PEGASUS", 600 });
+    AccessTools.Method(api, "SetSection")?.Invoke(null, new object[] { "Saddlebag", "PEGASUS" });
+}
 ```
+
+Don't find the class with `AccessTools.TypeByName("StoreSectionsMod.Api")`, as this example did up to 0.5.2: it lists every
+type of every loaded mod on each call (about 0.4 s of start-up per calling mod in a pack of 380 mods). The plugin's own
+assembly, as above, costs nothing. Outside `Awake`, once every mod has loaded,
+`Type.GetType("StoreSectionsMod.Api, StoreSections")` is a one-line way to the same class (null without Store Sections).
 
 Rules: the player's `Sections/Overrides` win over the API; a section the player lists in `Sections/Order` is placed there;
 added sections not listed go before the first listed section with a higher order number; sections only named by
@@ -195,6 +209,11 @@ expects the game's `Managed` folder and a profile with BepInEx; override `GameMa
 if yours are elsewhere. `tools/check_private.py` checks files for private names and paths.
 
 ## Testing
+
+0.5.3: built and checked in code only; **not run in the game**. The sorting rules are unchanged: the facts read from each
+prefab's parts are the same ones, kept instead of read on every draw. To check: `--ss-test` and `--ss-endgame-test` give
+the same `store_item_N = name -> section` and `SSE item = ...` lines as 0.5.2 on the same profile. The page cutter's
+offline check (`dotnet run --project tools/pagetest`) passes.
 
 0.5.2: the laptop's light-profile run of 0.5.1 (Company R&D, Pegasus, Trail Lines, No Unfair Traps, Modpack Harmonizer)
 failed `melee_first_heading` and `vanilla_items_once` with no headings and every item x0: the test typed STORE and read
