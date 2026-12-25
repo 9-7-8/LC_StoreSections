@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -19,23 +20,27 @@ namespace StoreSectionsMod
     {
         const string Start = "\u0002[storesections]", End = "\u0003[/storesections]";
         const string VStart = "\u0002[storesections-vehicles]", VEnd = "\u0003[/storesections-vehicles]";
+        internal const string ItemsToken = "[buyableItemsList]";
+        const string VehiclesToken = "[buyableVehiclesList]";
+        const string PriceMark = "  //  Price: $";
         static string lastSummary;
 
-        [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPrefix, HarmonyPriority(Priority.Last)]
+        /// <summary>Before the game fills the page in (last, so lines other mods add in their prefixes are inside the marks).</summary>
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.TextPostProcess)), HarmonyPrefix, HarmonyPriority(Priority.Last)]
         static void Mark(ref string modifiedDisplayText)
         {
-            const string token = "[buyableItemsList]";
+            const string token = ItemsToken;
             if (!Plugin.Enabled.Value || modifiedDisplayText == null) return;
-            // 0.3.0: the game's vehicle lines (the Cruiser) are marked too, to go under a VEHICLES heading of their own
-            modifiedDisplayText = modifiedDisplayText.Replace("[buyableVehiclesList]", VStart + "[buyableVehiclesList]" + VEnd);
-            int at = modifiedDisplayText.IndexOf(token, System.StringComparison.Ordinal);
+            // the game's vehicle lines (the Cruiser) are marked too, to go under a VEHICLES heading of their own
+            modifiedDisplayText = modifiedDisplayText.Replace(VehiclesToken, VStart + VehiclesToken + VEnd);
+            int at = modifiedDisplayText.IndexOf(token, StringComparison.Ordinal);
             if (at < 0) return;
             int stop = AddedLinesEnd(modifiedDisplayText, at + token.Length);
             modifiedDisplayText = modifiedDisplayText.Substring(0, at) + Start + modifiedDisplayText.Substring(at, stop - at) + End
                 + modifiedDisplayText.Substring(stop).Replace(token, Start + token + End);
         }
 
-        /// <summary>0.2.0: store lines another mod put straight after [buyableItemsList] before this runs (Company R&amp;D's
+        /// <summary>Store lines another mod put straight after [buyableItemsList] before this runs (Company R&amp;D's
         /// gear, Pegasus's hay), with at most one blank line before each mod's, are sorted with the game's lines too. Where they end.</summary>
         static int AddedLinesEnd(string text, int from)
         {
@@ -47,13 +52,14 @@ namespace StoreSectionsMod
                 j = i;
                 int k = text.IndexOf('\n', j + 1);
                 if (k < 0) k = text.Length;
-                if (text.IndexOf("  //  Price: $", j, k - j, System.StringComparison.Ordinal) < 0) break;
+                if (text.IndexOf(PriceMark, j, k - j, StringComparison.Ordinal) < 0) break;
                 end = j = k;
             }
             return end;
         }
 
-        [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPostfix, HarmonyPriority(Priority.First)]
+        /// <summary>Right after the game wrote the item lines (first, so every other mod's postfix sees the grouped page).</summary>
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.TextPostProcess)), HarmonyPostfix, HarmonyPriority(Priority.First)]
         static void Group(Terminal __instance, ref string __result)
         {
             if (__result == null) return;
@@ -69,50 +75,48 @@ namespace StoreSectionsMod
                 string list = __result.Substring(a + Start.Length, b - a - Start.Length);
                 string grouped = list;
                 try { grouped = Build(__instance, list); }
-                catch (System.Exception e) { Plugin.Log.LogError("Couldn't put the store in sections; it's shown as one list: " + e); }
+                catch (Exception e) { Plugin.Log.LogError("Couldn't put the store in sections; it's shown as one list: " + e); }
                 if (vehicles.Count > 0) grouped = grouped.TrimEnd('\n') + "\n\n" + Sections.Vehicles + ":\n" + string.Join("\n", vehicles);
                 __result = __result.Substring(0, a) + grouped + __result.Substring(b + End.Length);
             }
             __result = __result.Replace(Start, "").Replace(End, "");
         }
 
-        /// <summary>0.3.0: the vehicle lines, taken out of the place the game puts them (with the blank line before them, and a
+        /// <summary>The vehicle lines, taken out of the place the game puts them (with the blank line before them, and a
         /// "VEHICLES:" line if the page has one) to go after the item sections under VEHICLES. Elsewhere other mods' blocks
         /// (LCGoldScrapMod's gold store) came between, and the Cruiser looked like part of theirs. With no vehicle lines
         /// ("[No items in stock!]") the text stays as the game wrote it; on a page with no item list they get the heading in place.</summary>
         static List<string> TakeVehicles(ref string text)
         {
             var lines = new List<string>();
-            int a = text.IndexOf(VStart, System.StringComparison.Ordinal);
-            int b = a >= 0 ? text.IndexOf(VEnd, a, System.StringComparison.Ordinal) : -1;
+            int a = text.IndexOf(VStart, StringComparison.Ordinal);
+            int b = a >= 0 ? text.IndexOf(VEnd, a, StringComparison.Ordinal) : -1;
             if (a < 0 || b < 0) { text = text.Replace(VStart, "").Replace(VEnd, ""); return lines; }
             string inside = text.Substring(a + VStart.Length, b - a - VStart.Length);
             lines.AddRange(inside.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("* ")));
             if (lines.Count == 0 || !text.Contains(Start))
             {
                 string kept = lines.Count == 0 ? inside : "\n" + Sections.Vehicles + ":" + inside;
-                if (lines.Count > 0 && Before(text, a).TrimEnd().EndsWith(Sections.Vehicles + ":", System.StringComparison.OrdinalIgnoreCase)) kept = inside;
+                if (lines.Count > 0 && text.Substring(0, a).TrimEnd().EndsWith(Sections.Vehicles + ":", StringComparison.OrdinalIgnoreCase)) kept = inside;
                 text = text.Substring(0, a) + kept + text.Substring(b + VEnd.Length);
                 lines.Clear();
                 return lines;
             }
             string before = text.Substring(0, a), after = text.Substring(b + VEnd.Length);
             var trimmed = before.TrimEnd('\n', '\r', ' ');
-            if (trimmed.EndsWith(Sections.Vehicles + ":", System.StringComparison.OrdinalIgnoreCase))
+            if (trimmed.EndsWith(Sections.Vehicles + ":", StringComparison.OrdinalIgnoreCase))
                 before = trimmed.Substring(0, trimmed.Length - Sections.Vehicles.Length - 1);
             before = before.TrimEnd('\n', '\r', ' ');
             text = before + (after.StartsWith("\n") ? "" : "\n") + after;
             return lines;
         }
 
-        static string Before(string text, int at) => text.Substring(0, at);
-
         static string Build(Terminal t, string list)
         {
             var lines = list.Split('\n').Skip(1).Where(l => l.Length > 0).ToList();   // each line starts with "\n"; other mods' may follow a blank one
             if (lines.Count == 0 || !lines.All(l => l.StartsWith("* "))) return list;   // "[No items in stock!]", or not the game's list
 
-            var items = t.buyableItemsList ?? new Item[0];
+            var items = t.buyableItemsList ?? Array.Empty<Item>();
             Sections.NewTerminal(t);
             var overrides = Sections.ParseOverrides();
             var reserved = Sections.ReservedSlots();
@@ -124,7 +128,7 @@ namespace StoreSectionsMod
                 // the item this line is for: the first unused one whose line starts this way (the longest name wins)
                 int found = -1;
                 for (int i = 0; i < items.Length; i++)
-                    if (!used.Contains(i) && items[i] != null && line.StartsWith("* " + items[i].itemName + "  //  Price: $")
+                    if (!used.Contains(i) && items[i] != null && line.StartsWith("* " + items[i].itemName + PriceMark)
                         && (found < 0 || items[i].itemName.Length > items[found].itemName.Length))
                         found = i;
                 string section = Sections.ClassifyLine(line, overrides);

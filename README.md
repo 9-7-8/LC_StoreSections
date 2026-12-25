@@ -148,6 +148,24 @@ value). Interactive Terminal API and Lategame Upgrades transpile `Terminal.Updat
 an interactive app is open; the credits format). TerminalApi, TerminalConflictFix, DawnLib and LethalLevelLoader work on
 parsing and the moons page. FontUpdate only adds fallback fonts to the 3270 font (same size and spacing).
 
+### Every game method patched
+
+All Harmony, in `[HarmonyPatch]` classes; nothing is transpiled.
+
+| Method | Kind | Class | Why |
+|---|---|---|---|
+| `Terminal.TextPostProcess` | prefix, `Priority.Last` | `StorePage` | Marks where the game will write the item and vehicle lines |
+| `Terminal.TextPostProcess` | postfix, `Priority.First` | `StorePage` | Moves the lines between the marks under section headings |
+| `Terminal.TextPostProcess` | postfix, Last − 1 | `LineFit` | Shortens store lines too long for the screen (only while a page is drawn) |
+| `Terminal.TextPostProcess` | postfix, Last − 2 | `StorePages` | Cuts the finished store text into pages (only while a page is drawn) |
+| `Terminal.LoadNewNode` | prefix + finalizer | `LineFit` | Counts "a page is being drawn", so the two above leave direct `TextPostProcess` calls alone |
+| `Terminal.LoadNewNode` | prefix | `StorePages` | Opening any other page forgets the store's page state |
+| `Terminal.ParsePlayerSentence` | postfix, `Priority.Low` | `StorePages` | Reads the page commands (`store 2`, `next`, `store guns` ...) |
+| `Terminal.Update` | postfix | `StorePages` | Ctrl+Left / Ctrl+Right |
+| `Terminal.Update` | prefix + postfix | `TerminalScroll` | Remembers the scroll place, then the wheel, PageUp/PageDown and the ease |
+| `TMP_InputField.OnScroll` | prefix (skips) | `TerminalScroll` | The text's own wheel handler, for the terminal's text only |
+| `ScrollRect.OnScroll` | prefix (skips) | `TerminalScroll` | The scroll view's wheel handler, for the terminal's only |
+
 ## Public API (for other mods)
 
 `StoreSectionsMod.Api` (`Api.cs`). Use it as a soft dependency (`[BepInDependency("nine78.storesections", SoftDependency)]`)

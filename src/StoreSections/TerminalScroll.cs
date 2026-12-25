@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.UI;
 
 namespace StoreSectionsMod
 {
-    /// <summary>0.4.0: the terminal's mouse wheel, smooth and the same number of lines per notch on every page.
+    /// <summary>The terminal's mouse wheel, smooth and the same number of lines per notch on every page.
     /// The game's wheel goes through the UI: the pointer is over the screen's text, so the event reaches the text's
     /// TMP_InputField first, which scrolls by (1 / lineCount) of the page per notch (a long page jumps further than a short
     /// one) inside a text area the same height as the text, and the ScrollRect (sensitivity 0.3, no inertia) may not get it at
@@ -23,6 +24,14 @@ namespace StoreSectionsMod
         static ScrollRect rect;
         static float target = -1f, lastSet = -1f;   // offset from the top, in the canvas's units; target < 0: not easing
         static float barBefore;
+        static bool warned;   // this runs every frame: a failure is logged once
+
+        const float FallbackLineHeight = 17f;   // the game's terminal, in the canvas's units
+        const float WheelUnitsPerNotch = 120f;  // what Windows reports for one notch on some set-ups
+        const float RawNotchThreshold = 20f;    // a reading this big is in those units, not in notches
+        const float EaseRate = 18f;             // how fast the page closes in on its target (per second, exponential)
+        const float ArrivedWithin = 0.5f;       // closer than this to the target: go there
+        const float MovedByOther = 1f;          // further than this from where it was put: something else moved the page
 
         static bool On => Plugin.WheelLines != null && Plugin.WheelLines.Value > 0;
 
@@ -57,7 +66,7 @@ namespace StoreSectionsMod
         static float LineHeight()
         {
             var tmp = term.screenText.textComponent;
-            if (tmp == null) return 17f;
+            if (tmp == null) return FallbackLineHeight;
             var info = tmp.textInfo;
             if (info != null && info.lineCount > 1)
             {
@@ -73,7 +82,7 @@ namespace StoreSectionsMod
             var m = Mouse.current;
             if (m == null) return 0f;
             float y = m.scroll.ReadValue().y;
-            if (Mathf.Abs(y) >= 20f) y /= 120f;
+            if (Mathf.Abs(y) >= RawNotchThreshold) y /= WheelUnitsPerNotch;
             return y;
         }
 
@@ -87,11 +96,35 @@ namespace StoreSectionsMod
         {
             switch (k)
             {
-                case Key.LeftShift: case Key.RightShift: case Key.LeftCtrl: case Key.RightCtrl: case Key.LeftAlt: case Key.RightAlt:
-                case Key.LeftMeta: case Key.RightMeta: case Key.ContextMenu: case Key.CapsLock: case Key.NumLock: case Key.ScrollLock:
-                case Key.PrintScreen: case Key.Pause: case Key.Insert: case Key.PageUp: case Key.PageDown:
-                case Key.F1: case Key.F2: case Key.F3: case Key.F4: case Key.F5: case Key.F6:
-                case Key.F7: case Key.F8: case Key.F9: case Key.F10: case Key.F11: case Key.F12:
+                case Key.LeftShift:
+                case Key.RightShift:
+                case Key.LeftCtrl:
+                case Key.RightCtrl:
+                case Key.LeftAlt:
+                case Key.RightAlt:
+                case Key.LeftMeta:
+                case Key.RightMeta:
+                case Key.ContextMenu:
+                case Key.CapsLock:
+                case Key.NumLock:
+                case Key.ScrollLock:
+                case Key.PrintScreen:
+                case Key.Pause:
+                case Key.Insert:
+                case Key.PageUp:
+                case Key.PageDown:
+                case Key.F1:
+                case Key.F2:
+                case Key.F3:
+                case Key.F4:
+                case Key.F5:
+                case Key.F6:
+                case Key.F7:
+                case Key.F8:
+                case Key.F9:
+                case Key.F10:
+                case Key.F11:
+                case Key.F12:
                     return true;
             }
             return false;
@@ -112,17 +145,23 @@ namespace StoreSectionsMod
             return any;
         }
 
-        [HarmonyPatch(typeof(Terminal), "Update"), HarmonyPrefix]
+        /// <summary>Where the page is before the game's Update, which throws it to the bottom on any key press.</summary>
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.Update)), HarmonyPrefix]
         static void BeforeUpdate(Terminal __instance)
         {
             if (__instance != null && __instance.scrollBarVertical != null) barBefore = __instance.scrollBarVertical.value;
         }
 
-        [HarmonyPatch(typeof(Terminal), "Update"), HarmonyPostfix]
+        /// <summary>Each frame after the game's own scrolling: the wheel, PageUp/PageDown and the ease.</summary>
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.Update)), HarmonyPostfix]
         static void AfterUpdate(Terminal __instance)
         {
             try { Tick(__instance); }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Terminal scrolling: " + e.Message); target = -1f; }
+            catch (Exception e)
+            {
+                target = -1f;
+                if (!warned) { warned = true; Plugin.Log.LogWarning("Terminal scrolling: " + e.Message); }
+            }
         }
 
         static void Tick(Terminal t)
@@ -139,7 +178,7 @@ namespace StoreSectionsMod
 
             float range = Range();
             float now = Offset(range);
-            if (target >= 0f && Mathf.Abs(now - lastSet) > 1f) target = -1f;   // moved by something else: it wins
+            if (target >= 0f && Mathf.Abs(now - lastSet) > MovedByOther) target = -1f;   // moved by something else: it wins
 
             float move = 0f;
             if (!MenuOpen())
@@ -158,9 +197,9 @@ namespace StoreSectionsMod
             if (target < 0f) return;
 
             target = Mathf.Min(target, range);
-            float next = !Plugin.SmoothScroll.Value || Mathf.Abs(target - now) < 0.5f
+            float next = !Plugin.SmoothScroll.Value || Mathf.Abs(target - now) < ArrivedWithin
                 ? target
-                : Mathf.Lerp(now, target, 1f - Mathf.Exp(-18f * Time.deltaTime));
+                : Mathf.Lerp(now, target, 1f - Mathf.Exp(-EaseRate * Time.deltaTime));
             SetOffset(next, range);
             lastSet = Offset(range);
             if (next == target) target = -1f;

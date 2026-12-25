@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.UI;
 
 namespace StoreSectionsMod
 {
-    /// <summary>0.5.0: the store in pages that fit the screen (PageMaker.cs cuts them). The owner, on 0.4.0: "scrolling
+    /// <summary>The store in pages that fit the screen (PageMaker.cs cuts them). The owner, on 0.4.0: "scrolling
     /// on the store still sucks". A 72-item store is about 120 rows; the screen shows 24, and typing a letter throws the
     /// page to the bottom, so the top could only be read with the wheel. Now:
     /// - STORE: page 1, the header and the sections with their page numbers;
@@ -16,12 +17,13 @@ namespace StoreSectionsMod
     /// Only the text drawn on the screen changes (TextPostProcess while Terminal.LoadNewNode draws the store's node, after
     /// every other mod has written its lines): buy words, INFO, orders and other mods' store lines work as before, from any page.
     /// The commands are read in a ParsePlayerSentence postfix, which turns them into the store's own node.
-    /// 0.5.1: Ctrl+Right / Ctrl+Left turn the pages too (the owner: "use ctrl + arrow keys to go through the pages of the
+    /// Ctrl+Right / Ctrl+Left turn the pages too (the owner: "use ctrl + arrow keys to go through the pages of the
     /// store"), read from the keyboard in a Terminal.Update postfix while a store page is up; every page's footer names them.</summary>
     [HarmonyPatch]
     internal static class StorePages
     {
-        const string Token = "[buyableItemsList]";
+        const string Token = StorePage.ItemsToken;
+        const int FooterRows = 4;   // under a page's own lines: a blank line, the footer, a blank line, the typing line
         enum Ask { None, Page, Next, Prev, Section, All }
 
         static TerminalNode storeNode, shownNode;
@@ -29,6 +31,7 @@ namespace StoreSectionsMod
         static int askPage, shownPage, shownCount;
         static string askSection;
         static string lastLayout;
+        static bool warnedKeys;   // Keys runs every frame: a failure is logged once
 
         static bool On => Plugin.Enabled != null && Plugin.Enabled.Value && Plugin.StorePages != null && Plugin.StorePages.Value;
 
@@ -85,7 +88,9 @@ namespace StoreSectionsMod
             return true;
         }
 
-        [HarmonyPatch(typeof(Terminal), "ParsePlayerSentence"), HarmonyPostfix, HarmonyPriority(Priority.Low)]
+        /// <summary>After the game (and other mods) read what was typed: a page command becomes the store's own node, so
+        /// the game draws the store as usual and <see cref="Page"/> picks the page.</summary>
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.ParsePlayerSentence)), HarmonyPostfix, HarmonyPriority(Priority.Low)]
         static void Parse(Terminal __instance, ref TerminalNode __result)
         {
             if (!On || __instance == null || __instance.screenText == null) return;
@@ -97,17 +102,18 @@ namespace StoreSectionsMod
                 if (node == null) { ask = Ask.None; return; }
                 __result = node;
             }
-            catch (System.Exception e) { ask = Ask.None; Plugin.Log.LogWarning("Store pages: couldn't read the command: " + e.Message); }
+            catch (Exception e) { ask = Ask.None; Plugin.Log.LogWarning("Store pages: couldn't read the command: " + e.Message); }
         }
 
-        [HarmonyPatch(typeof(Terminal), "LoadNewNode"), HarmonyPrefix]
+        /// <summary>Another page is being opened: the store's page state no longer applies.</summary>
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.LoadNewNode)), HarmonyPrefix]
         static void Loading(TerminalNode node)
         {
             if (!IsStore(node)) { shownCount = 0; ask = Ask.None; }
         }
 
         /// <summary>Runs after LineFit (Priority.Last - 1), so the lines are counted as they'll be shown.</summary>
-        [HarmonyPatch(typeof(Terminal), "TextPostProcess"), HarmonyPostfix, HarmonyPriority(Priority.Last - 2)]
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.TextPostProcess)), HarmonyPostfix, HarmonyPriority(Priority.Last - 2)]
         static void Page(Terminal __instance, TerminalNode node, ref string __result)
         {
             if (!On || LineFit.Drawing == 0 || __result == null || node == null || !node.clearPreviousText || !IsStore(node)) return;
@@ -120,8 +126,7 @@ namespace StoreSectionsMod
                 int rows = Rows(__instance);
                 int lead = 0;
                 while (lead < __result.Length && __result[lead] == '\n') lead++;
-                // a page: the game's blank lines, its own lines, a blank line, the footer, a blank line, the typing line
-                int budget = rows - lead - 4;
+                int budget = rows - lead - FooterRows;
                 var book = want == Ask.All ? null : PageMaker.Make(__result, width, budget);
                 if (book == null || book.Count < 2)
                 {
@@ -151,16 +156,16 @@ namespace StoreSectionsMod
                                 string.Join(", ", book.Index.Select(e => $"{e.Name} {e.Page}"));
                 if (layout != lastLayout) { lastLayout = layout; Plugin.Log.LogInfo("Store pages: " + layout); }
             }
-            catch (System.Exception e) { Plugin.Log.LogError("Couldn't cut the store into pages; it's shown whole: " + e); }
+            catch (Exception e) { Plugin.Log.LogError("Couldn't cut the store into pages; it's shown whole: " + e); }
         }
 
-        /// <summary>0.5.1: Ctrl+Right = the next page, Ctrl+Left = the previous one, while the screen shows a store page (after
+        /// <summary>Ctrl+Right = the next page, Ctrl+Left = the previous one, while the screen shows a store page (after
         /// STORE ALL, Ctrl+Right goes to page 1). Nothing is taken from the keys: the game puts the caret back at the end
         /// every frame (so Ctrl+arrow's word jump does nothing), arrow keys alone and Ctrl with anything else are left alone,
         /// and Ctrl+Alt (AltGr on some keyboards) is skipped. What the player had typed and not yet sent is put back under
         /// the new page. Not while another mod's screen has the terminal (Interactive Terminal API, as Lategame Upgrades
         /// uses, turns the text box off while its screen is up) or the pause menu is open.</summary>
-        [HarmonyPatch(typeof(Terminal), "Update"), HarmonyPostfix]
+        [HarmonyPatch(typeof(Terminal), nameof(Terminal.Update)), HarmonyPostfix]
         static void Keys(Terminal __instance)
         {
             if (!On || Plugin.PageKeys == null || !Plugin.PageKeys.Value) return;
@@ -179,7 +184,11 @@ namespace StoreSectionsMod
                 if (page < 1 || page > shownCount) return;   // already on the first or last page
                 Flip(t, page);
             }
-            catch (System.Exception e) { ask = Ask.None; Plugin.Log.LogWarning("Store pages: couldn't turn the page: " + e.Message); }
+            catch (Exception e)
+            {
+                ask = Ask.None;
+                if (!warnedKeys) { warnedKeys = true; Plugin.Log.LogWarning("Store pages: couldn't turn the page: " + e.Message); }
+            }
         }
 
         static void Flip(Terminal t, int page)

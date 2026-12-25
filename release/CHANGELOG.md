@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.4
+- Code clean-up; no change in behaviour. (If the terminal's scrolling or page keys ever fail, the log now says so once instead of every frame.)
+
 ## 0.5.3
 - Opening and paging through the store is lighter in big packs: what each item's model says about it (weapon, light, tool ...) is read once per lobby instead of every time the page is drawn. The sections come out the same.
 - For mod makers: the example for using the API no longer finds it with `AccessTools.TypeByName`, which made every mod that copied it start about 0.4 s slower in a big pack. The README shows the fast way.

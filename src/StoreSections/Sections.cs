@@ -19,12 +19,12 @@ namespace StoreSectionsMod
     ///    walkie-talkie, radar booster, belt bag UTILITY; boombox, whoopie cushion, noisemakers, soccer ball FUN;
     /// 5. words in the names of the prefab's own (modded) parts, split at capitals ("MeleeWeapon", "ZapGun"), weapon words first;
     /// 6. words in the item's name;
-    /// (0.2.1: items known by name, such as Jailbird or Medical Kit, come right after another mod's choice);
+    /// (items known by name, such as Jailbird or Medical Kit, come right after another mod's choice);
     /// 7. OTHER.</summary>
     internal static class Sections
     {
         internal const string Weapons = "WEAPONS", Tools = "TOOLS", Lights = "LIGHTS", Utility = "UTILITY", Fun = "FUN", Other = "OTHER";
-        /// <summary>0.3.0: WEAPONS is split in three (the owner, 2026-12-13: 30 weapons in one end-game section was too many).
+        /// <summary>WEAPONS is split in three (the owner, 2026-12-13: 30 weapons in one end-game section was too many).
         /// WEAPONS stays an id other mods and settings can use: what lands there is sorted into the three by its words.</summary>
         internal const string Melee = "MELEE", Guns = "GUNS", Explosives = "EXPLOSIVES", Vehicles = "VEHICLES";
         internal const string DefaultOrder = "MELEE, GUNS, EXPLOSIVES, TOOLS, LIGHTS, UTILITY, FUN, OTHER";
@@ -33,7 +33,7 @@ namespace StoreSectionsMod
         static readonly HashSet<string> ExplosiveWords = Set("grenade grenades mine mines landmine landmines bomb bombs explosive explosives dynamite tnt c4 trap traps stasis scare stun flashbang claymore detonator mortar");
         static readonly HashSet<string> GunWords = Set("gun guns shotgun shotguns rifle pistol revolver glock smg uzi launcher rocket flaregun shell shells ammo bullet bullets taser zap ray raygun blaster cannon musket crossbow bow arrow arrows firearm turret");
 
-        /// <summary>0.3.0: which of MELEE, GUNS and EXPLOSIVES a weapon goes in: words in its name (explosives and traps first,
+        /// <summary>Which of MELEE, GUNS and EXPLOSIVES a weapon goes in: words in its name (explosives and traps first,
         /// then guns), then the game's parts (stun grenade: EXPLOSIVES; shotgun, ammo, zap gun: GUNS), then its modded parts'
         /// class-name words; else MELEE.</summary>
         internal static string WeaponKind(string name, Item item = null)
@@ -49,9 +49,9 @@ namespace StoreSectionsMod
             return Melee;
         }
 
-        /// <summary>What an item's prefab says about it, read once per item and lobby (0.5.3). Before, each time the store page
-        /// was drawn every part of every store item's prefab was listed (twice for a weapon) and its class names split into
-        /// words again. Read again if the item gets another prefab.</summary>
+        /// <summary>What an item's prefab says about it, read once per item and lobby: listing every part of every store
+        /// item's prefab and splitting its class names into words each time the page is drawn is too slow in a big pack.
+        /// Read again if the item gets another prefab.</summary>
         sealed class Parts
         {
             public int Prefab;              // the prefab's instance id (0: none)
@@ -117,8 +117,8 @@ namespace StoreSectionsMod
         // whole words, lower case; checked in this order, so a "flashlight gun" is a weapon
         static readonly (string section, HashSet<string> words)[] Words =
         {
-            (Tools, Set("cutter cutters")),   // 0.2.2: before the weapon words (web cutters are a tool)
-            (ArmorIfAdded, Set("armor armour armored armoured vest helmet helm kevlar gorget harness plate boots greaves cuirass pauldron bracer bracers")),   // 0.2.3
+            (Tools, Set("cutter cutters")),   // before the weapon words (web cutters are a tool)
+            (ArmorIfAdded, Set("armor armour armored armoured vest helmet helm kevlar gorget harness plate boots greaves cuirass pauldron bracer bracers")),
             (Weapons, Set("weapon weapons melee firearm gun guns shotgun rifle pistol revolver glock smg uzi launcher rocket flaregun knife knives sword katana machete blade dagger axe hatchet mace spear hammer sledgehammer crowbar bat club baton shovel grenade grenades shells ammo bullets taser pipe pickaxe pincers jailbird whip scythe cleaver nunchucks")),
             (Lights, Set("flashlight flashlights light lamp handlamp lantern glowstick flare torch headlamp")),
             (Tools, Set("tool tools ladder lockpick lockpicker jetpack spray paint weed killer tzp inhalant key grapple hook zipline wrench drill cart wheelbarrow blowtorch welder crowbar controller remote")),
@@ -126,14 +126,28 @@ namespace StoreSectionsMod
             (Fun, Set("boombox plush plushie toy horn airhorn ball cushion whoopie music guitar drum phone duck die dice pickle")),
         };
 
-        /// <summary>0.2.1: store items known by name (lower case); these win over the parts and the words.</summary>
+        /// <summary>Store items known by name (lower case); these win over the parts and the words.</summary>
         static readonly Dictionary<string, string> Known = new Dictionary<string, string>
         {
-            ["jailbird"] = Weapons, ["pincers"] = Weapons,
+            ["jailbird"] = Weapons,
+            ["pincers"] = Weapons,
             ["handlamp"] = Lights,
-            ["night vision goggles"] = Utility, ["medical kit"] = Utility, ["bandages"] = Utility, ["productivity autoinjector"] = Utility, ["amnestics"] = Utility,
-            ["blowtorch"] = Tools, ["shift controller"] = Tools, ["scp container"] = Utility, ["peeper"] = Utility, ["portable tele"] = Utility, ["advanced portable tele"] = Utility,
-            ["duck"] = Fun, ["gentle duck"] = Fun, ["garfield phone"] = Fun, ["pickle on a stick"] = Fun, ["emergency die"] = Fun,
+            ["night vision goggles"] = Utility,
+            ["medical kit"] = Utility,
+            ["bandages"] = Utility,
+            ["productivity autoinjector"] = Utility,
+            ["amnestics"] = Utility,
+            ["blowtorch"] = Tools,
+            ["shift controller"] = Tools,
+            ["scp container"] = Utility,
+            ["peeper"] = Utility,
+            ["portable tele"] = Utility,
+            ["advanced portable tele"] = Utility,
+            ["duck"] = Fun,
+            ["gentle duck"] = Fun,
+            ["garfield phone"] = Fun,
+            ["pickle on a stick"] = Fun,
+            ["emergency die"] = Fun,
         };
 
         /// <summary>The item name at the start of a store line ("* name  //  Price: $n"), or the line itself.</summary>
@@ -143,7 +157,7 @@ namespace StoreSectionsMod
             return line.StartsWith("* ") && end >= 2 ? line.Substring(2, end - 2).Trim() : line;
         }
 
-        /// <summary>0.2.3: armor goes to an ARMOR section when another mod added one (Company R&amp;D does with Company Armor),
+        /// <summary>Armor goes to an ARMOR section when another mod added one (Company R&amp;D does with Company Armor),
         /// else to UTILITY. Store Sections never adds sections of its own.</summary>
         const string ArmorIfAdded = "ARMOR?";
         static string Resolve(string section) => section != ArmorIfAdded ? section : Api.Added.ContainsKey("ARMOR") ? "ARMOR" : Utility;
@@ -179,14 +193,14 @@ namespace StoreSectionsMod
         /// <summary>The text shown above a section: its own heading if another mod gave one, else the id.</summary>
         internal static string Heading(string s) => s == Explosives ? "EXPLOSIVES & TRAPS" : Api.Added.TryGetValue(s, out var a) ? a.Heading : s;
 
-        /// <summary>The sections top to bottom: the Order setting; then sections other mods added (0.2.0), each put before the
+        /// <summary>The sections top to bottom: the Order setting; then sections other mods added, each put before the
         /// first section with a higher order number; then sections only Overrides or other mods' items name; then OTHER.</summary>
         internal static List<string> OrderList(Dictionary<string, string> overrides)
         {
             var list = new List<string>();
             foreach (var s in (Plugin.Order.Value ?? "").Split(',').Select(Normalize))
             {
-                if (s == Weapons) { foreach (var k in WeaponKinds) if (!list.Contains(k)) list.Add(k); continue; }   // 0.3.0: an older setting
+                if (s == Weapons) { foreach (var k in WeaponKinds) if (!list.Contains(k)) list.Add(k); continue; }   // an older setting
                 if (s.Length > 0 && s != Other && s != Vehicles && !list.Contains(s)) list.Add(s);
             }
             foreach (var k in WeaponKinds)   // left out of the setting: where WEAPONS would be, else first
@@ -220,7 +234,7 @@ namespace StoreSectionsMod
         }
 
         /// <summary>A line on the store page that names no store item (another mod writes it itself, "* name  //  Price: $n"):
-        /// the player's overrides, then other mods' choices, by that name; else OTHER (0.2.0).</summary>
+        /// the player's overrides, then other mods' choices, by that name; else OTHER.</summary>
         internal static string ClassifyLine(string line, Dictionary<string, string> overrides)
         {
             int end = line.IndexOf("  //  ", StringComparison.Ordinal);
@@ -228,7 +242,7 @@ namespace StoreSectionsMod
             string shown = LineName(line), name = shown.ToLowerInvariant();
             if (overrides.TryGetValue(name, out var chosen)) return Split(chosen, shown);
             if (Api.Chosen.TryGetValue(name, out var asked)) return Split(asked, shown);
-            return Split(Known.TryGetValue(name, out var known) ? known : ByWords(shown), shown);   // 0.2.1
+            return Split(Known.TryGetValue(name, out var known) ? known : ByWords(shown), shown);
         }
 
         /// <summary>For Api.SectionOf: the store's item (or else the game's) with this name, sorted as on the page; a name
@@ -254,8 +268,8 @@ namespace StoreSectionsMod
         {
             string name = (item.itemName ?? "").Trim().ToLowerInvariant();
             if (overrides.TryGetValue(name, out var chosen)) return chosen;
-            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;   // another mod's choice (0.1.1)
-            if (Known.TryGetValue(name, out var known)) return known;         // known by name (0.2.1)
+            if (Api.Chosen.TryGetValue(name, out var asked)) return asked;   // another mod's choice
+            if (Known.TryGetValue(name, out var known)) return known;         // known by name
 
             var parts = PartsOf(item);
             if (item.isDefensiveWeapon || parts.Weapon) return Weapons;

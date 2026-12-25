@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace StoreSectionsMod
 {
-    /// <summary>0.5.0: the store page cut into pages that each fit the terminal's screen, without scrolling. Plain text in,
+    /// <summary>The store page cut into pages that each fit the terminal's screen, without scrolling. Plain text in,
     /// plain text out (no Unity here), so it can be checked outside the game.
     /// The page's text is read as blocks split at blank lines: the game's header ("Welcome to the Company store ...
     /// ____"), then each section ("MELEE:" and its lines), the ship upgrades, VEHICLES, the decor list, and any block
@@ -19,7 +19,7 @@ namespace StoreSectionsMod
         internal readonly List<List<string>> Pages = new List<List<string>>();
         internal readonly List<Entry> Index = new List<Entry>();
         internal int Width, Budget;
-        internal bool Keys = true;   // 0.5.1: the footer names Ctrl+Left / Ctrl+Right
+        internal bool Keys = true;   // the footer names Ctrl+Left / Ctrl+Right
         internal int Count => Pages.Count;
 
         internal sealed class Entry
@@ -41,7 +41,7 @@ namespace StoreSectionsMod
             return sb.ToString();
         }
 
-        /// <summary>0.5.1: the footer names the page keys (the owner: "put on the page somewhere these keybinds"). Plain
+        /// <summary>The footer names the page keys (the owner: "put on the page somewhere these keybinds"). Plain
         /// ASCII: the terminal's font may not have arrow glyphs. The longest version that fits the screen's width.</summary>
         internal string Footer(int page)
         {
@@ -192,7 +192,7 @@ namespace StoreSectionsMod
                 var block = blocks[b];
                 string title = titled[b];
                 bool firstPiece = true;
-                // 0.5.1: a page break falls only between blocks. A block that fits on a page but not on the rest of this one
+                // a page break falls only between blocks. A block that fits on a page but not on the rest of this one
                 // starts the next page; a block taller than a whole page starts on a fresh page too, and only it is cut.
                 bool tall = Rows(block, width) > budget;
                 foreach (var piece in Pieces(block, title, width, budget))
@@ -246,7 +246,7 @@ namespace StoreSectionsMod
         }
 
         /// <summary>A block in pieces of at most <paramref name="budget"/> rows; each piece after the first starts with
-        /// "NAME (cont.):" (0.5.1; was "(more)").</summary>
+        /// "NAME (cont.):".</summary>
         static IEnumerable<List<string>> Pieces(List<string> block, string title, int width, int budget)
         {
             if (Rows(block, width) <= budget) { yield return block; yield break; }
